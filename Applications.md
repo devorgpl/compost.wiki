@@ -242,7 +242,7 @@ compost collects the output with Docker's `fluentd` log driver, set in its overr
 ## Deploying
 
 ```sh
-compost app deploy [--apply | --no-apply] [--pull] [--recreate] [-f files] [--prefix <prefix>] [--purge <kind>] [--dry-run]
+compost app deploy [--apply | --no-apply] [--pull] [--recreate] [-f files] [--prefix <prefix>] [--purge <kind>] [--dry-run [--diff]]
 ```
 
 `-f` defaults to `compost.yaml`. Add overlays with `-f compost.yaml,.compost-staging.yaml`. If the instance has an overlay stored on the server ([Secrets](Secrets)), it is merged right after the first file. `--prefix` overrides the prefix from the files (default `main`).
@@ -253,7 +253,7 @@ A deploy:
 2. checks the server and picks a shared app for each link (exit 3 if none matches, or a domain is taken);
 3. uploads the sources: the whole folder with `build: true` or `attach_sources: true`, otherwise only the compose file. Left out: `.git/`, files given with `-f`, `.compost-*.yaml`, `.compost.*.yaml` and patterns in `.compostignore` (gitignore syntax);
 4. writes the override file and link records. **Without `--apply` it stops here.**
-5. with `--apply`: creates databases, users and realms; runs `docker compose build` (with `build: true`) or `pull`; then `up -d --remove-orphans`; waits up to 60 s until every service runs (or is healthy) or has exited with code 0; removes dropped links; updates Caddy's routes.
+5. with `--apply`: creates databases, users and realms; runs `docker compose build` (with `build: true`) or `pull`; then `up -d --remove-orphans`; waits up to 60 s until every service runs (or is healthy) or has exited with code 0; removes dropped links; updates Caddy's routes; records a [release](#releases-and-rollback).
 
 The result is shown as by `app state`. Running the same deploy again keeps data and passwords and doesn't recreate unchanged containers.
 
@@ -262,7 +262,52 @@ The result is shown as by `app state`. Running the same deploy again keeps data 
 - `--pull`: with `build: true`, also pulls the images of services without `build` and builds with `--pull`, which fetches newer base images. Without `build: true` it changes nothing.
 - `--recreate`: recreates every container (`up -d --force-recreate`), even unchanged ones. Volumes, databases and passwords are kept.
 
+**What a deploy would change.** `--dry-run` runs the deploy as far as it can without changing the server and compares the result with what is there:
+
+```
+Dry run: nothing is changed on the server.
+  instance myapp-staging (deployed, release 4)
+  sources (14 files):
+    changed  apps/myapp/staging/sources/docker-compose.yaml
+  services.database[main-db]: uses postgres postgres18
+  services.ingress[site]: uses caddy caddy-main
+  files:
+    changed  connectors/ingress/caddy-main/myapp-staging-site.yaml
+    changed  shared/ingress/caddy-main/conf/sites/myapp-staging-site.caddy
+    changed  apps/myapp/staging/compose/compost.override.yaml  (secret, not shown)
+  services:
+    backend  recreated: environment: APP_MODE
+    web      built again; recreated if its image changes
+    worker   created
+  records release 5
+```
+
+- **sources**: files added, changed or removed, compared by checksum with the uploaded ones.
+- **files**: what compost writes besides the sources: the override, the stored config, link records and, with `--apply`, Caddy's site files. Files with secrets (link records of databases and OIDC, the override, a `--secret` file) are only named.
+- **services**: what `docker compose up` would do, judged from each service's definition in the compose files and the override: `recreated` (naming what changed; for variables only their names), `created`, `removed`, `built again` (`build: true` and changed sources), `pulled` (every deploy without `build: true` pulls; a newer image recreates it) or `unchanged`. Compose makes the final decision on the server, so treat this as a close estimate.
+
+`--diff` adds the changed lines of every file without secrets, as a unified diff. It needs `--dry-run`.
+
 **Dropped links.** When a link of the last deploy is no longer in the config (removed, renamed, an optional ingress without domains, or now matching another shared app), the deploy removes it after the new containers run: its record, routing and scraping go, its data stays (collected logs and metrics stay in the monitoring app). Add `--purge database` (or `oidc`) to delete that data too. `--dry-run` lists them first.
+
+## Releases and rollback
+
+Every deploy with `--apply` whose services start is recorded as a numbered **release** on the server: a copy of the uploaded sources, the effective config (without secrets) and the image each service runs. The image is also tagged `compost-release/<instance>:<n>-<service>`, so a later pull of the same tag or `docker image prune` doesn't remove it. `app restore` and `app rollback` record releases too; a deploy without `--apply` doesn't.
+
+```sh
+compost app releases myapp-staging              # or: -f compost.yaml,… / --app myapp --prefix staging
+compost app rollback myapp-staging [--to <n>] [--dry-run] [--yes]
+```
+
+`app releases` lists them newest first, with the time, who deployed (`user@host`), the compost version and short image IDs. The newest is the `current` one.
+
+`app rollback` deploys the release before the current one, or `--to <n>`, as `app deploy --apply` would: it starts the images that release ran (by ID, without pulling or building) with its compose file and config. First it shows the images and links that change and asks for confirmation unless `--yes`; `--dry-run` stops after that. The rollback becomes a new release (`rollback of <n>`), so you can roll it back too.
+
+- **Data is not rolled back.** Databases and volumes stay as they are; a migration the newer release ran is not undone. Take an `app backup` before deploys that change data.
+- **Links follow the release.** A link that the release doesn't have is removed like any [dropped link](#deploying) (its data is kept); a link it has but the current deploy doesn't is created again. Passwords and the stored overlay ([Secrets](Secrets)) are the current ones.
+- **Missing images.** If a pinned image was removed by hand, the rollback warns and pulls or builds as a deploy would.
+
+`deployment.releases` (default `5`) is how many releases an instance keeps; older ones and their image tags are deleted after each deploy, and `0` keeps none. Each release holds a copy of the sources, so lower it for big folders uploaded with `build: true`. Releases are not part of [backups](Backup-and-Restore), and `app remove` deletes them with their image tags.
 
 ## Inspecting
 
@@ -271,9 +316,36 @@ compost app list                                 # every instance: status, runni
 compost app state myapp-staging                  # or: -f compost.yaml,.compost-staging.yaml / --app myapp --prefix staging
 ```
 
-`app state` shows the instance's status, each compose service (running, exited, health), domains and routes, and databases (never passwords). It exits 4 if something is not healthy. A service that exited with code 0, like a migration, counts as healthy, unless it has `restart: always` or `unless-stopped`.
+`app state` shows the instance's status, its current release, each compose service (running, exited, health), domains and routes, and databases (never passwords). It exits 4 if something is not healthy. A service that exited with code 0, like a migration, counts as healthy, unless it has `restart: always` or `unless-stopped`.
 
 Both read what the deploy stored on the server, so they don't need the app's repository.
+
+### Logs
+
+```sh
+compost app logs myapp-staging                          # last 100 lines of every service
+compost app logs myapp-staging --service backend --follow   # stream until Ctrl-C
+compost app logs myapp-staging --since 1h --timestamps --tail all
+```
+
+`app logs` runs `docker compose logs` on the server with the instance's compose files, so you don't need to know its project or files. `--service` (repeatable or comma-separated) picks compose services; an unknown one exits 2 and lists the instance's services. `--tail` is the number of lines per container (default `100`, or `all`), `--since` a duration (`10m`) or time (`2026-10-17T12:00:00`). On a terminal the output keeps compose's colors, and Ctrl-C ends `--follow` normally (exit 0); piped, it is plain text, e.g. `compost app logs myapp-staging | grep ERROR`.
+
+It shows what Docker still keeps for the current containers: a recreated container starts with empty logs. A [monitoring link](#monitoring-links) keeps the history in OpenObserve.
+
+### Commands in containers
+
+```sh
+compost app exec myapp-staging --service backend -- sh                 # a shell in the running container
+compost app exec myapp-staging --service backend -- ls -la /data
+compost app run  myapp-staging --service backend -- python migrate.py  # a one-off container
+compost app run  myapp-staging --service backend --no-deps -- python manage.py check
+```
+
+The command and its arguments come after `--`. `app exec` runs it in the service's running container (`docker compose exec`); `app run` starts a new container of the service with the same image, variables, networks and volumes, and removes it afterwards (`docker compose run --rm`), so it works when the service isn't running, and starts the services it `depends_on` unless `--no-deps`. Both use the instance's compose files and compost's override, so link variables like `DATABASE_URL` are set.
+
+When stdin and stdout are terminals, the command gets a terminal on the server (a shell works, Ctrl-C goes to the command); otherwise input and output can be piped, e.g. `compost app exec myapp-staging --service backend -- cat /data/export.csv > export.csv`. compost exits with the command's exit status.
+
+They change what the command changes: there is no dry run and no lock.
 
 ## Removing
 
@@ -281,7 +353,7 @@ Both read what the deploy stored on the server, so they don't need the app's rep
 compost app remove myapp-staging [--volumes] [--purge database,oidc] [--yes]
 ```
 
-Removes the routes and link records, then `docker compose down` and the instance's folder. Databases and realms stay unless their kind is in `--purge` (databases on an external server stay anyway, see [External databases](Servers-and-Shared-Apps#external-databases)); `--volumes` also removes the compose volumes, except external ones. It asks for confirmation unless `--yes`. A stored overlay ([Secrets](Secrets)) stays, so deploying the instance again brings it back as it was.
+Removes the routes and link records, then `docker compose down`, the instance's folder (with its releases) and the image tags kept for rollback. Databases and realms stay unless their kind is in `--purge` (databases on an external server stay anyway, see [External databases](Servers-and-Shared-Apps#external-databases)); `--volumes` also removes the compose volumes, except external ones. It asks for confirmation unless `--yes`. A stored overlay ([Secrets](Secrets)) stays, so deploying the instance again brings it back as it was.
 
 ## Validation errors
 

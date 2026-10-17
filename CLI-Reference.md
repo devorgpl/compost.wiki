@@ -27,7 +27,7 @@ Commands:
   help        Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
   -V, --version          Print version
@@ -42,7 +42,7 @@ Usage: compost init [OPTIONS]
 
 Options:
       --key <KEY>        Use this manager key (a UUID) instead of a new one, e.g. to manage the servers of another compost installation from this machine
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --force            Replace the manager key of an initialized home
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
@@ -63,10 +63,11 @@ Commands:
   deploy    Deploy shared applications from compost-server.yaml
   backup    Back up shared applications (data, configuration and secrets)
   restore   Restore shared applications from a server backup
+  logs      Show the output of a shared application's containers
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -80,7 +81,7 @@ Usage: compost server generate [OPTIONS]
 
 Options:
       --list             List the shared app types that can be generated
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
       --with <WITH>      Shared app types to include, e.g. `caddy,postgres` (asked when not given)
       --force            Overwrite existing files
@@ -99,7 +100,7 @@ Arguments:
 
 Options:
       --address <ADDRESS>              Host name or IP address (SSH)
-  -s, --server <SERVER>                Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>                Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --user <USER>                    SSH user [default: compostuser]
   -v, --verbose                        Print every command run on the server
       --port <PORT>                    SSH port
@@ -118,7 +119,7 @@ List defined servers
 Usage: compost server list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -131,7 +132,7 @@ Check and display server state
 Usage: compost server state [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -145,11 +146,12 @@ Usage: compost server deploy [OPTIONS]
 
 Options:
       --apply            Also start or restart services (default: `deploy.apply`, see `compost config`)
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --no-apply         Only upload files, even when `deploy.apply` is set
   -v, --verbose          Print every command run on the server
   -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-      --dry-run          Validate and show what would happen without changing the server
+      --dry-run          Validate and show what would change on the server, without changing it
+      --diff             With --dry-run: also show the changed lines of files without secrets
       --force-unlock     Remove a lock left behind by an interrupted compost command
       --pull             Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
       --recreate         Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
@@ -166,7 +168,7 @@ Usage: compost server backup [OPTIONS]
 
 Options:
   -s, --server <SERVER>
-          Target server (default: COMPOST_SERVER, then the current context)
+          Target server (default: `COMPOST_SERVER`, then the current context)
           
           [env: COMPOST_SERVER=]
 
@@ -213,7 +215,7 @@ Arguments:
 
 Options:
   -s, --server <SERVER>
-          Target server (default: COMPOST_SERVER, then the current context)
+          Target server (default: `COMPOST_SERVER`, then the current context)
           
           [env: COMPOST_SERVER=]
 
@@ -241,6 +243,26 @@ Options:
           Print help (see a summary with '-h')
 ```
 
+## `compost server logs`
+
+```text
+Show the output of a shared application's containers
+
+Usage: compost server logs [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  Shared app, as in compost-server.yaml, e.g. `caddy-main` (`<kind>/<name>` if two kinds use the name)
+
+Options:
+      --follow           Keep streaming new output until Ctrl-C
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --tail <TAIL>      Lines to show from the end of each container's output, or `all` [default: 100]
+  -v, --verbose          Print every command run on the server
+      --since <SINCE>    Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
+      --timestamps       Show the time of every line
+  -h, --help             Print help
+```
+
 ## `compost connect`
 
 ```text
@@ -252,7 +274,7 @@ Arguments:
   <NAME>  
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -265,7 +287,7 @@ Forget the default server
 Usage: compost disconnect [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -282,13 +304,18 @@ Commands:
   list      List the application instances deployed on the server
   deploy    Deploy the application instance described by the given files
   state     Show the state of an application instance
+  logs      Show the output of an application instance's containers
+  exec      Run a command in a service's running container, e.g. a shell
+  run       Run a command in a new one-off container of a service, e.g. a migration
   remove    Remove an application instance
   backup    Back up an application instance (or all of them)
   restore   Restore an application instance from a compost backup
+  releases  List the releases of an application instance kept for rollback
+  rollback  Deploy an earlier release of an application instance again, with the images it ran
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -302,7 +329,7 @@ Usage: compost app generate [OPTIONS]
 
 Options:
       --compose-file <COMPOSE_FILE>  Compose file to read services from [default: docker-compose.yaml]
-  -s, --server <SERVER>              Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>              Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --name <NAME>                  Application name (default: the current directory's name)
   -v, --verbose                      Print every command run on the server
       --force                        Overwrite existing files
@@ -317,7 +344,7 @@ List the application instances deployed on the server
 Usage: compost app list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -331,11 +358,12 @@ Usage: compost app deploy [OPTIONS]
 
 Options:
       --apply            Also start or restart services (default: `deploy.apply`, see `compost config`)
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --no-apply         Only upload files, even when `deploy.apply` is set
   -v, --verbose          Print every command run on the server
   -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-      --dry-run          Validate and show what would happen without changing the server
+      --dry-run          Validate and show what would change on the server, without changing it
+      --diff             With --dry-run: also show the changed lines of files without secrets
       --force-unlock     Remove a lock left behind by an interrupted compost command
       --pull             Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
       --recreate         Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
@@ -357,11 +385,78 @@ Arguments:
 
 Options:
   -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --app <APP>        Application name (instead of config files)
   -v, --verbose          Print every command run on the server
       --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
   -h, --help             Print help
+```
+
+## `compost app logs`
+
+```text
+Show the output of an application instance's containers
+
+Usage: compost app logs [OPTIONS] [INSTANCE]
+
+Arguments:
+  [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
+
+Options:
+  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>          Application name (instead of config files)
+  -v, --verbose            Print every command run on the server
+      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
+      --service <SERVICE>  Only this compose service (repeatable or comma-separated; default: all)
+      --follow             Keep streaming new output until Ctrl-C
+      --tail <TAIL>        Lines to show from the end of each container's output, or `all` [default: 100]
+      --since <SINCE>      Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
+      --timestamps         Show the time of every line
+  -h, --help               Print help
+```
+
+## `compost app exec`
+
+```text
+Run a command in a service's running container, e.g. a shell
+
+Usage: compost app exec [OPTIONS] --service <SERVICE> [INSTANCE] -- <COMMAND>...
+
+Arguments:
+  [INSTANCE]    Instance as shown by `app list`, e.g. `myapp-staging`
+  <COMMAND>...  The command and its arguments, after `--`, e.g. `-- sh` or `-- ls -la /data`
+
+Options:
+  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>          Application name (instead of config files)
+  -v, --verbose            Print every command run on the server
+      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
+      --service <SERVICE>  Compose service whose container runs the command
+  -h, --help               Print help
+```
+
+## `compost app run`
+
+```text
+Run a command in a new one-off container of a service, e.g. a migration
+
+Usage: compost app run [OPTIONS] --service <SERVICE> [INSTANCE] -- <COMMAND>...
+
+Arguments:
+  [INSTANCE]    Instance as shown by `app list`, e.g. `myapp-staging`
+  <COMMAND>...  The command and its arguments, after `--`, e.g. `-- sh` or `-- ls -la /data`
+
+Options:
+  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>          Application name (instead of config files)
+  -v, --verbose            Print every command run on the server
+      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
+      --service <SERVICE>  Compose service whose container runs the command
+      --no-deps            Don't start the services it depends on (`depends_on`)
+  -h, --help               Print help
 ```
 
 ## `compost app remove`
@@ -376,7 +471,7 @@ Arguments:
 
 Options:
   -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --app <APP>        Application name (instead of config files)
   -v, --verbose          Print every command run on the server
       --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
@@ -403,7 +498,7 @@ Options:
           Config files merged in order (repeatable or comma-separated)
 
   -s, --server <SERVER>
-          Target server (default: COMPOST_SERVER, then the current context)
+          Target server (default: `COMPOST_SERVER`, then the current context)
           
           [env: COMPOST_SERVER=]
 
@@ -474,7 +569,7 @@ Options:
           Instance in the archive, e.g. `myapp-staging` (needed when it has several)
 
   -s, --server <SERVER>
-          Target server (default: COMPOST_SERVER, then the current context)
+          Target server (default: `COMPOST_SERVER`, then the current context)
           
           [env: COMPOST_SERVER=]
 
@@ -523,6 +618,48 @@ Options:
           Print help (see a summary with '-h')
 ```
 
+## `compost app releases`
+
+```text
+List the releases of an application instance kept for rollback
+
+Usage: compost app releases [OPTIONS] [INSTANCE]
+
+Arguments:
+  [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
+
+Options:
+  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>        Application name (instead of config files)
+  -v, --verbose          Print every command run on the server
+      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
+  -h, --help             Print help
+```
+
+## `compost app rollback`
+
+```text
+Deploy an earlier release of an application instance again, with the images it ran
+
+Usage: compost app rollback [OPTIONS] [INSTANCE]
+
+Arguments:
+  [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
+
+Options:
+  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>        Application name (instead of config files)
+  -v, --verbose          Print every command run on the server
+      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
+      --to <RELEASE>     Release to deploy, as `app releases` shows it (default: the one before the current release)
+      --dry-run          Show what would change without changing anything
+      --yes              Do not ask for confirmation
+      --force-unlock     Remove a lock left behind by an interrupted compost command
+  -h, --help             Print help
+```
+
 ## `compost connector`
 
 ```text
@@ -535,7 +672,7 @@ Commands:
   help  Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -548,7 +685,7 @@ Show shared apps and the applications linked to them
 Usage: compost connector list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -565,7 +702,7 @@ Commands:
   help  Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -579,7 +716,7 @@ Usage: compost backup list [OPTIONS]
 
 Options:
   -s, --server <SERVER>
-          Target server (default: COMPOST_SERVER, then the current context)
+          Target server (default: `COMPOST_SERVER`, then the current context)
           
           [env: COMPOST_SERVER=]
 
@@ -612,7 +749,7 @@ Commands:
   help    Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -629,7 +766,7 @@ Arguments:
 
 Options:
       --prefix <PREFIX>  Instance prefix (overrides the one in the file; default `main`)
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --force-unlock     Remove a lock left behind by an interrupted compost command
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
@@ -643,7 +780,7 @@ List the instances with stored secrets, and the shared apps' secrets
 Usage: compost secret list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -657,7 +794,7 @@ Usage: compost secret remove [OPTIONS]
 
 Options:
       --app <APP>        Application name
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
       --prefix <PREFIX>  Instance prefix [default: main]
   -v, --verbose          Print every command run on the server
       --shared           The shared apps' secrets, stored by `server deploy --secret`
@@ -679,7 +816,7 @@ Commands:
   help   Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -697,7 +834,7 @@ Arguments:
 
 Options:
       --for-server <FOR_SERVER>  Only for this server (overrides the global value)
-  -s, --server <SERVER>          Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>          Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose                  Print every command run on the server
   -h, --help                     Print help
 ```
@@ -714,7 +851,7 @@ Arguments:
 
 Options:
       --for-server <FOR_SERVER>  Only for this server
-  -s, --server <SERVER>          Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>          Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose                  Print every command run on the server
   -h, --help                     Print help
 ```
@@ -727,7 +864,7 @@ Show the preferences
 Usage: compost config show [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -745,7 +882,7 @@ Commands:
   help   Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -759,7 +896,7 @@ Usage: compost agent llms [OPTIONS]
 
 Options:
       --full             Print llms-full.txt instead: the whole documentation of this version in one file
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
@@ -773,7 +910,7 @@ Usage: compost agent skill [OPTIONS]
 
 Options:
       --dir <DIR>        Skills folder; the skill goes in its `compost` subfolder, e.g. `~/.claude/skills` for all your projects or `.agents/skills` [default: .claude/skills]
-  -s, --server <SERVER>  Target server (default: COMPOST_SERVER, then the current context) [env: COMPOST_SERVER=]
+  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose          Print every command run on the server
   -h, --help             Print help
 ```
