@@ -23,6 +23,7 @@ Simple, but every machine that deploys needs the file.
 ```sh
 compost secret deploy .compost-staging.yaml [--prefix staging]
 compost app deploy --apply --prefix staging      # compost.yaml + the stored overlay
+compost app deploy --apply --secret .compost-staging.yaml   # store it and deploy, in one step
 compost secret list
 compost secret remove --app myapp --prefix staging
 ```
@@ -31,7 +32,9 @@ The stored overlay must name its app (`name: myapp`). The prefix is `--prefix`, 
 
 `app deploy` merges it right after the first file: `compost.yaml` → stored overlay → other `-f` files. Local overlays can still override stored values.
 
-- `secret deploy` replaces the stored overlay as a whole. If the new one leaves out a link that only the old one defined (say an ingress entry with its domains), the next `app deploy` drops that link. Run `app deploy --dry-run` first to see the effect.
+`app deploy --secret <file>` uses the file in place of the stored overlay and stores it with the instance's files, so later deploys need only `compost.yaml`. The file may leave out `name`: the app is the one of the `-f` files, and a different `name` is an error. The prefix is `--prefix`, else the file's, else the other files'. With `--dry-run` nothing is stored. Like `-f` files, it is never uploaded with the sources.
+
+- `secret deploy` and `app deploy --secret` replace the stored overlay as a whole. If the new one leaves out a link that only the old one defined (say an ingress entry with its domains), the next `app deploy` drops that link. Run `app deploy --dry-run` first to see the effect.
 - `app remove` keeps the stored overlay, so deploying the instance again restores it as it was. `secret remove` deletes it.
 - `app backup` saves it in the archive and `app restore` puts it back; such an archive then holds secrets.
 
@@ -55,13 +58,30 @@ shared:
         root_password: Change-me-to-a-long-random-string-1
 ```
 
-Lists merge by `name`, so only the secret keys are repeated. The passwords are optional, and none can change after the first deploy. Generated ones are on the server:
+Lists merge by `name`, so only the secret keys are repeated. The passwords are optional. None can change after the first deploy, except an external database's `root_password`, which a new value replaces. Once on the server, they are kept by later deploys without the file. Generated ones are on the server:
 
 ```sh
 cat ~/.compost-server/shared/database/postgres18/secrets/postgres.env
 grep PASSWORD ~/.compost-server/shared/oidc/keycloak/secrets/keycloak.env
 grep root_ ~/.compost-server/connectors/monitoring/monitoring/root-connector.yaml
 ```
+
+### Stored on the server
+
+As with apps, the file can be kept on the server, so any machine deploys with `compost-server.yaml` alone:
+
+```sh
+compost server deploy --apply --secret .compost-server.secrets.yaml   # store it and deploy
+compost server deploy --apply                                         # later: compost-server.yaml + the stored file
+compost secret list
+compost secret remove --shared
+```
+
+It is kept at `~/.compost-server/secrets/server.yaml` (mode `0600`). `server deploy` merges it right after the first file: `compost-server.yaml` → stored file → other files (`-f`, or `.compost-server.secrets.yaml` when it exists). Local files can still override stored values.
+
+- `--secret` uses the file in place of the stored one and replaces it as a whole. With `--dry-run` nothing is stored. Without `--apply` it is stored with the other files.
+- Entries for shared apps that the config doesn't have are left out, with a note: removing a shared app from `compost-server.yaml` doesn't break deploys.
+- `server backup` saves it, and `server restore` puts it back when the server has none.
 
 ## Notes
 

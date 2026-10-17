@@ -27,7 +27,7 @@ services:
       domains: [staging.example.com]
 ```
 
-Without `-f`: `server deploy` loads `compost-server.yaml` and `.compost-server.secrets.yaml` (if present); `app deploy` loads `compost.yaml`. The merge result plus defaults is the **effective configuration**, which is validated, shown by `--dry-run` and stored on the server without secrets.
+Without `-f`: `server deploy` loads `compost-server.yaml` and `.compost-server.secrets.yaml` (if present); `app deploy` loads `compost.yaml`. Overlays stored on the server ([Secrets](Secrets)) are merged right after the first file. The merge result plus defaults is the **effective configuration**, which is validated, shown by `--dry-run` and stored on the server without secrets.
 
 ## compost.yaml
 
@@ -152,7 +152,7 @@ app_services:
       APP_MODE: staging
 ```
 
-An overlay stored with `secret deploy` also needs `name`. See [Secrets](Secrets).
+An overlay stored with `secret deploy` also needs `name` (`app deploy --secret` adds it). See [Secrets](Secrets#overlays-stored-on-the-server).
 
 ## compost-server.yaml
 
