@@ -12,6 +12,7 @@ Use
 - [Servers and shared apps](Servers-and-Shared-Apps)
 - [Secrets](Secrets)
 - [Backup and restore](Backup-and-Restore)
+- [Notifications](Notifications)
 
 Reference
 - [Configuration](Configuration)

@@ -20,17 +20,19 @@ Commands:
   disconnect  Forget the default server
   app         Deploy and inspect user applications
   connector   Inspect links between applications and shared apps
-  backup      Inspect backups
+  backup      Run backup profiles, list and prune backups
+  notify      Send notifications through the server's communication apps
   secret      Store application secrets on the server for `app deploy`
   config      Set and show preferences, e.g. `deploy.apply`
   agent       Documentation for AI agents: llms.txt, llms-full.txt and an Agent Skill
   help        Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
-  -V, --version          Print version
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
+  -V, --version              Print version
 ```
 
 ## `compost init`
@@ -41,11 +43,12 @@ Create the local compost home with a new (or the given) manager key
 Usage: compost init [OPTIONS]
 
 Options:
-      --key <KEY>        Use this manager key (a UUID) instead of a new one, e.g. to manage the servers of another compost installation from this machine
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --force            Replace the manager key of an initialized home
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+      --key <KEY>            Use this manager key (a UUID) instead of a new one, e.g. to manage the servers of another compost installation from this machine
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --force                Replace the manager key of an initialized home
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost server`
@@ -64,12 +67,14 @@ Commands:
   backup    Back up shared applications (data, configuration and secrets)
   restore   Restore shared applications from a server backup
   logs      Show the output of a shared application's containers
+  prune     Show disk usage, then remove images no container uses (except those kept for `app rollback`), dangling images and the build cache
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost server generate`
@@ -80,12 +85,13 @@ Write starter compost-server.yaml, compost-server.prod.yaml and a secrets exampl
 Usage: compost server generate [OPTIONS]
 
 Options:
-      --list             List the shared app types that can be generated
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-      --with <WITH>      Shared app types to include, e.g. `caddy,postgres` (asked when not given)
-      --force            Overwrite existing files
-  -h, --help             Print help
+      --list                 List the shared app types that can be generated
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --with <WITH>          Shared app types to include, e.g. `caddy,postgres` (asked when not given)
+      --force                Overwrite existing files
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost server define`
@@ -104,6 +110,7 @@ Options:
       --user <USER>                    SSH user [default: compostuser]
   -v, --verbose                        Print every command run on the server
       --port <PORT>                    SSH port
+      --ssh-key-file <PATH>            SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
       --identity-file <IDENTITY_FILE>  SSH private key (default: ssh config, agent, ~/.ssh/id_*)
       --server-home <SERVER_HOME>      compost directory on the server (default ~/.compost-server)
       --local                          Manage this machine instead of a remote server
@@ -119,9 +126,10 @@ List defined servers
 Usage: compost server list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost server state`
@@ -132,9 +140,10 @@ Check and display server state
 Usage: compost server state [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost server deploy`
@@ -145,18 +154,19 @@ Deploy shared applications from compost-server.yaml
 Usage: compost server deploy [OPTIONS]
 
 Options:
-      --apply            Also start or restart services (default: `deploy.apply`, see `compost config`)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --no-apply         Only upload files, even when `deploy.apply` is set
-  -v, --verbose          Print every command run on the server
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-      --dry-run          Validate and show what would change on the server, without changing it
-      --diff             With --dry-run: also show the changed lines of files without secrets
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-      --pull             Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
-      --recreate         Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
-      --secret <FILE>    Overlay with secrets (e.g. .compost-server.secrets.yaml) to store on the server and deploy with, replacing the stored one; later deploys use it without the file
-  -h, --help             Print help
+      --apply                Also start or restart services (default: `deploy.apply`, see `compost config`)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --no-apply             Only upload files, even when `deploy.apply` is set
+  -v, --verbose              Print every command run on the server
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --dry-run              Validate and show what would change on the server, without changing it
+      --diff                 With --dry-run: also show the changed lines of files without secrets
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+      --pull                 Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
+      --recreate             Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
+      --secret <FILE>        Overlay with secrets (e.g. .compost-server.secrets.yaml) to store on the server and deploy with, replacing the stored one; later deploys use it without the file
+  -h, --help                 Print help
 ```
 
 ## `compost server backup`
@@ -167,39 +177,16 @@ Back up shared applications (data, configuration and secrets)
 Usage: compost server backup [OPTIONS]
 
 Options:
-  -s, --server <SERVER>
-          Target server (default: `COMPOST_SERVER`, then the current context)
-          
-          [env: COMPOST_SERVER=]
-
-      --shared <SHARED>
-          Only this shared app (repeatable or comma-separated)
-
-      --format <FORMAT>
-          `compost` (restorable archive) or `raw` (plain files: one as is, several as tar.gz)
-          
-          [default: compost]
-          [possible values: compost, raw]
-
-  -v, --verbose
-          Print every command run on the server
-
-  -o, --output <OUTPUT>
-          Output file or folder (with `--target server`: a file name in the server's backup folder)
-
-      --target <TARGET>
-          Where to write (default: `backup.target` of compost-server.yaml, else local)
-
-          Possible values:
-          - local:  This machine; data is streamed through the connector
-          - server: A folder on the server
-          - s3:     An S3 bucket (not implemented yet)
-
-      --force-unlock
-          Remove a lock left behind by an interrupted compost command
-
-  -h, --help
-          Print help (see a summary with '-h')
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --shared <SHARED>      Only this shared app (repeatable or comma-separated)
+      --profile <NAME>       Backup profile from `backup.profiles`: what to save, where, and how many archives to keep. The other options override it
+  -v, --verbose              Print every command run on the server
+      --format <FORMAT>      `compost` (restorable archive, the default) or `raw` (plain files: one as is, several as tar.gz) [possible values: compost, raw]
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -o, --output <OUTPUT>      Output file or folder (with a target on the server: a file name in its folder)
+      --target <TARGET>      Where to write: `local`, `server` or a name from `backup.targets` (default: the profile's, the app's `backup.target`, then the server's, else local)
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -h, --help                 Print help
 ```
 
 ## `compost server restore`
@@ -210,37 +197,17 @@ Restore shared applications from a server backup
 Usage: compost server restore [OPTIONS] <ARCHIVE>
 
 Arguments:
-  <ARCHIVE>
-          Archive written by `compost server backup` (with `--source server`: a file in the server's backup folder)
+  <ARCHIVE>  Archive written by `compost server backup` (with `--source server`: a file in the server's backup folder)
 
 Options:
-  -s, --server <SERVER>
-          Target server (default: `COMPOST_SERVER`, then the current context)
-          
-          [env: COMPOST_SERVER=]
-
-      --shared <SHARED>
-          Only this shared app (repeatable or comma-separated)
-
-      --source <SOURCE>
-          Where the archive is (default: `backup.target` of compost-server.yaml, else local)
-
-          Possible values:
-          - local:  This machine; data is streamed through the connector
-          - server: A folder on the server
-          - s3:     An S3 bucket (not implemented yet)
-
-  -v, --verbose
-          Print every command run on the server
-
-      --yes
-          Do not ask for confirmation
-
-      --force-unlock
-          Remove a lock left behind by an interrupted compost command
-
-  -h, --help
-          Print help (see a summary with '-h')
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --shared <SHARED>      Only this shared app (repeatable or comma-separated)
+      --source <TARGET>      Where the archive is: `local`, `server` or a name from `backup.targets` (default: `backup.target` of compost-server.yaml, else local)
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --yes                  Do not ask for confirmation
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -h, --help                 Print help
 ```
 
 ## `compost server logs`
@@ -254,13 +221,31 @@ Arguments:
   <NAME>  Shared app, as in compost-server.yaml, e.g. `caddy-main` (`<kind>/<name>` if two kinds use the name)
 
 Options:
-      --follow           Keep streaming new output until Ctrl-C
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --tail <TAIL>      Lines to show from the end of each container's output, or `all` [default: 100]
-  -v, --verbose          Print every command run on the server
-      --since <SINCE>    Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
-      --timestamps       Show the time of every line
-  -h, --help             Print help
+      --follow               Keep streaming new output until Ctrl-C
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --tail <TAIL>          Lines to show from the end of each container's output, or `all` [default: 100]
+  -v, --verbose              Print every command run on the server
+      --since <SINCE>        Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --timestamps           Show the time of every line
+  -h, --help                 Print help
+```
+
+## `compost server prune`
+
+```text
+Show disk usage, then remove images no container uses (except those kept for `app rollback`), dangling images and the build cache
+
+Usage: compost server prune [OPTIONS]
+
+Options:
+      --dry-run              Show the disk usage and what would be removed, without removing anything
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --yes                  Do not ask for confirmation
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost connect`
@@ -274,9 +259,10 @@ Arguments:
   <NAME>  
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost disconnect`
@@ -287,9 +273,10 @@ Forget the default server
 Usage: compost disconnect [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost app`
@@ -315,9 +302,10 @@ Commands:
   help      Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost app generate`
@@ -333,6 +321,7 @@ Options:
       --name <NAME>                  Application name (default: the current directory's name)
   -v, --verbose                      Print every command run on the server
       --force                        Overwrite existing files
+      --ssh-key-file <PATH>          SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
   -h, --help                         Print help
 ```
 
@@ -344,9 +333,10 @@ List the application instances deployed on the server
 Usage: compost app list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost app deploy`
@@ -357,20 +347,23 @@ Deploy the application instance described by the given files
 Usage: compost app deploy [OPTIONS]
 
 Options:
-      --apply            Also start or restart services (default: `deploy.apply`, see `compost config`)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --no-apply         Only upload files, even when `deploy.apply` is set
-  -v, --verbose          Print every command run on the server
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-      --dry-run          Validate and show what would change on the server, without changing it
-      --diff             With --dry-run: also show the changed lines of files without secrets
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-      --pull             Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
-      --recreate         Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
-      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
-      --purge <PURGE>    Also delete the data of links dropped from the config, for these kinds, e.g. `--purge database`
-      --secret <FILE>    Overlay with secrets (e.g. .compost.secrets.yaml) to store on the server and deploy with, replacing the stored one; later deploys use it without the file
-  -h, --help             Print help
+      --apply                Also start or restart services (default: `deploy.apply`, see `compost config`)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --no-apply             Only upload files, even when `deploy.apply` is set
+  -v, --verbose              Print every command run on the server
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --dry-run              Validate and show what would change on the server, without changing it
+      --diff                 With --dry-run: also show the changed lines of files without secrets
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+      --pull                 Pull images again, even when their tags did not change, and build images built on the server on newer base images (needs `--apply`)
+      --recreate             Recreate every container, even unchanged ones; data in volumes is kept (needs `--apply`)
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --purge <PURGE>        Also delete the data of links dropped from the config, for these kinds, e.g. `--purge database`
+      --secret <FILE>        Overlay with secrets (e.g. .compost.secrets.yaml) to store on the server and deploy with, replacing the stored one; later deploys use it without the file
+      --backup <PROFILE>     With --apply, back up the deployed instance with this profile first (default: `deployment.backup`); a failed backup stops the deploy
+      --no-backup            Skip the backup that `deployment.backup` takes before the deploy
+  -h, --help                 Print help
 ```
 
 ## `compost app state`
@@ -384,12 +377,13 @@ Arguments:
   [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
 
 Options:
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>        Application name (instead of config files)
-  -v, --verbose          Print every command run on the server
-      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
-  -h, --help             Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost app logs`
@@ -403,17 +397,18 @@ Arguments:
   [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
 
 Options:
-  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>          Application name (instead of config files)
-  -v, --verbose            Print every command run on the server
-      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
-      --service <SERVICE>  Only this compose service (repeatable or comma-separated; default: all)
-      --follow             Keep streaming new output until Ctrl-C
-      --tail <TAIL>        Lines to show from the end of each container's output, or `all` [default: 100]
-      --since <SINCE>      Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
-      --timestamps         Show the time of every line
-  -h, --help               Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --service <SERVICE>    Only this compose service (repeatable or comma-separated; default: all)
+      --follow               Keep streaming new output until Ctrl-C
+      --tail <TAIL>          Lines to show from the end of each container's output, or `all` [default: 100]
+      --since <SINCE>        Only output since this time: a duration like `10m` or a time like `2026-10-17T12:00:00`
+      --timestamps           Show the time of every line
+  -h, --help                 Print help
 ```
 
 ## `compost app exec`
@@ -428,13 +423,14 @@ Arguments:
   <COMMAND>...  The command and its arguments, after `--`, e.g. `-- sh` or `-- ls -la /data`
 
 Options:
-  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>          Application name (instead of config files)
-  -v, --verbose            Print every command run on the server
-      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
-      --service <SERVICE>  Compose service whose container runs the command
-  -h, --help               Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --service <SERVICE>    Compose service whose container runs the command
+  -h, --help                 Print help
 ```
 
 ## `compost app run`
@@ -449,14 +445,15 @@ Arguments:
   <COMMAND>...  The command and its arguments, after `--`, e.g. `-- sh` or `-- ls -la /data`
 
 Options:
-  -f, --file <FILES>       Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>    Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>          Application name (instead of config files)
-  -v, --verbose            Print every command run on the server
-      --prefix <PREFIX>    Instance prefix (overrides the one from the config files)
-      --service <SERVICE>  Compose service whose container runs the command
-      --no-deps            Don't start the services it depends on (`depends_on`)
-  -h, --help               Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --service <SERVICE>    Compose service whose container runs the command
+      --no-deps              Don't start the services it depends on (`depends_on`)
+  -h, --help                 Print help
 ```
 
 ## `compost app remove`
@@ -470,16 +467,17 @@ Arguments:
   [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
 
 Options:
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>        Application name (instead of config files)
-  -v, --verbose          Print every command run on the server
-      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
-      --volumes          Also remove the compose project's volumes
-      --purge <PURGE>    Delete the instance's data held by these kinds, e.g. `--purge database`
-      --yes              Do not ask for confirmation
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-  -h, --help             Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --volumes              Also remove the compose project's volumes
+      --purge <PURGE>        Delete the instance's data held by these kinds, e.g. `--purge database`
+      --yes                  Do not ask for confirmation
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -h, --help                 Print help
 ```
 
 ## `compost app backup`
@@ -511,11 +509,16 @@ Options:
       --prefix <PREFIX>
           Instance prefix (overrides the one from the config files)
 
+      --ssh-key-file <PATH>
+          SSH private key for this command, instead of the server's `identity_file`
+          
+          [env: COMPOST_SSH_KEY_FILE=]
+
       --all
-          Back up every instance on the server into one archive
+          Back up every instance on the server: into one archive, or with --profile one archive each
 
       --include <INCLUDE>
-          Parts to save (default: links,sources,volumes; only links with --link)
+          Parts to save (default: the profile's, else links,sources,volumes; only links with --link)
 
           Possible values:
           - links:   Data and configuration of links (database dumps, ingress sites)
@@ -526,22 +529,19 @@ Options:
       --link <LINK>
           Only this link: `<entry>` or `<kind>:<entry>` (repeatable)
 
+      --profile <NAME>
+          Backup profile from `backup.profiles`: what to save, where, and how many archives to keep. The other options override it
+
       --format <FORMAT>
-          `compost` (restorable archive) or `raw` (plain files: one as is, several as tar.gz)
+          `compost` (restorable archive, the default) or `raw` (plain files: one as is, several as tar.gz)
           
-          [default: compost]
           [possible values: compost, raw]
 
   -o, --output <OUTPUT>
-          Output file or folder (with `--target server`: a file name in the server's backup folder)
+          Output file or folder (with a target on the server: a file name in its folder)
 
       --target <TARGET>
-          Where to write (default: `backup.target` of compost-server.yaml, else local)
-
-          Possible values:
-          - local:  This machine; data is streamed through the connector
-          - server: A folder on the server
-          - s3:     An S3 bucket (not implemented yet)
+          Where to write: `local`, `server` or a name from `backup.targets` (default: the profile's, the app's `backup.target`, then the server's, else local)
 
       --stop
           Stop every service while volumes are copied, for a consistent copy (default: those in `backup.stop`)
@@ -582,6 +582,11 @@ Options:
       --prefix <PREFIX>
           Restore under this prefix, e.g. to make a copy
 
+      --ssh-key-file <PATH>
+          SSH private key for this command, instead of the server's `identity_file`
+          
+          [env: COMPOST_SSH_KEY_FILE=]
+
   -f, --file <FILES>
           Overlays merged over the archived config, e.g. other domains (repeatable or comma-separated)
 
@@ -597,13 +602,8 @@ Options:
       --link <LINK>
           Only this link: `<entry>` or `<kind>:<entry>` (repeatable)
 
-      --source <SOURCE>
-          Where the archive is (default: `backup.target` of compost-server.yaml, else local)
-
-          Possible values:
-          - local:  This machine; data is streamed through the connector
-          - server: A folder on the server
-          - s3:     An S3 bucket (not implemented yet)
+      --source <TARGET>
+          Where the archive is: `local`, `server` or a name from `backup.targets` (default: `backup.target` of compost-server.yaml, else local)
 
       --replace
           Overwrite databases and volumes that already hold data
@@ -629,12 +629,13 @@ Arguments:
   [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
 
 Options:
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>        Application name (instead of config files)
-  -v, --verbose          Print every command run on the server
-      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
-  -h, --help             Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost app rollback`
@@ -648,16 +649,17 @@ Arguments:
   [INSTANCE]  Instance as shown by `app list`, e.g. `myapp-staging`
 
 Options:
-  -f, --file <FILES>     Config files merged in order (repeatable or comma-separated)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --app <APP>        Application name (instead of config files)
-  -v, --verbose          Print every command run on the server
-      --prefix <PREFIX>  Instance prefix (overrides the one from the config files)
-      --to <RELEASE>     Release to deploy, as `app releases` shows it (default: the one before the current release)
-      --dry-run          Show what would change without changing anything
-      --yes              Do not ask for confirmation
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-  -h, --help             Print help
+  -f, --file <FILES>         Config files merged in order (repeatable or comma-separated)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --app <APP>            Application name (instead of config files)
+  -v, --verbose              Print every command run on the server
+      --prefix <PREFIX>      Instance prefix (overrides the one from the config files)
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --to <RELEASE>         Release to deploy, as `app releases` shows it (default: the one before the current release)
+      --dry-run              Show what would change without changing anything
+      --yes                  Do not ask for confirmation
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -h, --help                 Print help
 ```
 
 ## `compost connector`
@@ -672,9 +674,10 @@ Commands:
   help  Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost connector list`
@@ -685,26 +688,66 @@ Show shared apps and the applications linked to them
 Usage: compost connector list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost backup`
 
 ```text
-Inspect backups
+Run backup profiles, list and prune backups
 
 Usage: compost backup [OPTIONS] <COMMAND>
 
 Commands:
-  list  List the archives in the server's backup folder
-  help  Print this message or the help of the given subcommand(s)
+  run    Back up with a profile: the shared apps (when compost-server.yaml defines the profile) and every instance it applies to, each into its own archive
+  prune  Delete the archives of backup profiles beyond the number their `keep` sets
+  list   List the archives in the server's backup folder
+  help   Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
+```
+
+## `compost backup run`
+
+```text
+Back up with a profile: the shared apps (when compost-server.yaml defines the profile) and every instance it applies to, each into its own archive
+
+Usage: compost backup run [OPTIONS] <PROFILE>
+
+Arguments:
+  <PROFILE>  Profile from `backup.profiles` of compost-server.yaml or compost.yaml
+
+Options:
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
+```
+
+## `compost backup prune`
+
+```text
+Delete the archives of backup profiles beyond the number their `keep` sets
+
+Usage: compost backup prune [OPTIONS]
+
+Options:
+      --profile <PROFILE>    Only this profile's archives (default: every profile)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --target <TARGET>      Look at this target instead of each profile's: `local` (the current folder), `server` or a name from `backup.targets`
+  -v, --verbose              Print every command run on the server
+      --keep <KEEP>          Keep this many archives of each instance and profile, instead of the profile's `keep`
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --yes                  Do not ask for confirmation
+  -h, --help                 Print help
 ```
 
 ## `compost backup list`
@@ -715,24 +758,45 @@ List the archives in the server's backup folder
 Usage: compost backup list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>
-          Target server (default: `COMPOST_SERVER`, then the current context)
-          
-          [env: COMPOST_SERVER=]
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --source <TARGET>      Where backups are: `server` or a name from `backup.targets` (default: `backup.target` of compost-server.yaml)
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
+```
 
-      --source <SOURCE>
-          Where backups are (default: `backup.target` of compost-server.yaml)
+## `compost notify`
 
-          Possible values:
-          - local:  This machine; data is streamed through the connector
-          - server: A folder on the server
-          - s3:     An S3 bucket (not implemented yet)
+```text
+Send notifications through the server's communication apps
 
-  -v, --verbose
-          Print every command run on the server
+Usage: compost notify [OPTIONS] <COMMAND>
 
-  -h, --help
-          Print help (see a summary with '-h')
+Commands:
+  test  Send a test message to every communication app, or to one
+  help  Print this message or the help of the given subcommand(s)
+
+Options:
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
+```
+
+## `compost notify test`
+
+```text
+Send a test message to every communication app, or to one
+
+Usage: compost notify test [OPTIONS]
+
+Options:
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --to <NAME>            Only this communication app
+      --message <MESSAGE>    Text of the message
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost secret`
@@ -749,9 +813,10 @@ Commands:
   help    Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost secret deploy`
@@ -765,11 +830,12 @@ Arguments:
   <FILE>  Overlay with the app's `name`, e.g. domains and database passwords
 
 Options:
-      --prefix <PREFIX>  Instance prefix (overrides the one in the file; default `main`)
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+      --prefix <PREFIX>      Instance prefix (overrides the one in the file; default `main`)
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost secret list`
@@ -780,9 +846,10 @@ List the instances with stored secrets, and the shared apps' secrets
 Usage: compost secret list [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost secret remove`
@@ -793,13 +860,14 @@ Delete the stored secrets of an instance, or of the shared apps
 Usage: compost secret remove [OPTIONS]
 
 Options:
-      --app <APP>        Application name
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-      --prefix <PREFIX>  Instance prefix [default: main]
-  -v, --verbose          Print every command run on the server
-      --shared           The shared apps' secrets, stored by `server deploy --secret`
-      --force-unlock     Remove a lock left behind by an interrupted compost command
-  -h, --help             Print help
+      --app <APP>            Application name
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+      --prefix <PREFIX>      Instance prefix [default: main]
+  -v, --verbose              Print every command run on the server
+      --shared               The shared apps' secrets, stored by `server deploy --secret`
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+      --force-unlock         Remove a lock left behind by an interrupted compost command
+  -h, --help                 Print help
 ```
 
 ## `compost config`
@@ -816,9 +884,10 @@ Commands:
   help   Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost config set`
@@ -836,6 +905,7 @@ Options:
       --for-server <FOR_SERVER>  Only for this server (overrides the global value)
   -s, --server <SERVER>          Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose                  Print every command run on the server
+      --ssh-key-file <PATH>      SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
   -h, --help                     Print help
 ```
 
@@ -853,6 +923,7 @@ Options:
       --for-server <FOR_SERVER>  Only for this server
   -s, --server <SERVER>          Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
   -v, --verbose                  Print every command run on the server
+      --ssh-key-file <PATH>      SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
   -h, --help                     Print help
 ```
 
@@ -864,9 +935,10 @@ Show the preferences
 Usage: compost config show [OPTIONS]
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost agent`
@@ -882,9 +954,10 @@ Commands:
   help   Print this message or the help of the given subcommand(s)
 
 Options:
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost agent llms`
@@ -895,10 +968,11 @@ Print llms.txt: what compost is and an index of its documentation
 Usage: compost agent llms [OPTIONS]
 
 Options:
-      --full             Print llms-full.txt instead: the whole documentation of this version in one file
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+      --full                 Print llms-full.txt instead: the whole documentation of this version in one file
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```
 
 ## `compost agent skill`
@@ -909,8 +983,9 @@ Install the compost Agent Skill, with the documentation of this version
 Usage: compost agent skill [OPTIONS]
 
 Options:
-      --dir <DIR>        Skills folder; the skill goes in its `compost` subfolder, e.g. `~/.claude/skills` for all your projects or `.agents/skills` [default: .claude/skills]
-  -s, --server <SERVER>  Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
-  -v, --verbose          Print every command run on the server
-  -h, --help             Print help
+      --dir <DIR>            Skills folder; the skill goes in its `compost` subfolder, e.g. `~/.claude/skills` for all your projects or `.agents/skills` [default: .claude/skills]
+  -s, --server <SERVER>      Target server (default: `COMPOST_SERVER`, then the current context) [env: COMPOST_SERVER=]
+  -v, --verbose              Print every command run on the server
+      --ssh-key-file <PATH>  SSH private key for this command, instead of the server's `identity_file` [env: COMPOST_SSH_KEY_FILE=]
+  -h, --help                 Print help
 ```

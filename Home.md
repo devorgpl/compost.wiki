@@ -28,7 +28,7 @@ Your compose file is never changed. compost adds networks and variables in an ov
 |---|---|
 | **Server** | A host compost manages, reached over `ssh` or `local` (this machine). It has a name in your local config. |
 | **Context** | The default server for commands, set with `compost connect <server>`. |
-| **Shared app** | A server-wide service built from a built-in type: `caddy` (kind `ingress`), `postgres` (kind `database`), `keycloak` (kind `oidc`), `openobserve` (kind `monitoring`). Defined in `compost-server.yaml`. |
+| **Shared app** | A server-wide service built from a built-in type: `caddy` (kind `ingress`), `postgres`, `mariadb` and `mysql` (kind `database`), `valkey` and `redis` (kind `keyvalue`), `garage` and external `s3` (kind `storage`), `keycloak` (kind `oidc`), `openobserve` (kind `monitoring`); channels for notifications (kind `communication`). Defined in `compost-server.yaml`. |
 | **App** | Your application: a compose file plus `compost.yaml`. |
 | **Instance** | One deployment of an app on a server, `<app>-<prefix>`, e.g. `myapp-staging`. |
 | **Overlay** | A YAML file with the values of one instance (prefix, domains, passwords), merged over `compost.yaml`. |
@@ -43,12 +43,12 @@ Your compose file is never changed. compost adds networks and variables in an ov
 | [Quick start](Quick-Start) | [Servers and shared apps](Servers-and-Shared-Apps) | [Files and folders](Files-and-Folders) |
 | [Production setup](Production-Setup) | [Secrets](Secrets) | [CLI reference](CLI-Reference) |
 | [Examples](Examples) | [Backup and restore](Backup-and-Restore) | |
-| [Migrating to compost](Migration) | | [AI agents](AI-Agents) |
+| [Migrating to compost](Migration) | [Notifications](Notifications) | [AI agents](AI-Agents) |
 
 ## Requirements
 
 | Side | Needs |
 |---|---|
 | Your machine | Linux or macOS, the `compost` binary, an OpenSSH client |
-| Server | Linux, POSIX `sh` and `tar` (BusyBox is enough), Docker Engine 24 or newer with the compose v2 plugin |
+| Server | Linux, POSIX `sh` and `tar` (BusyBox is enough), Docker Engine 24 or newer with the compose v2 plugin; for [scheduled backups](Backup-and-Restore#scheduled-backups) and [notifications](Notifications) also `cron` |
 | Server user | Logs in with an SSH key, member of the `docker` group (no sudo) |

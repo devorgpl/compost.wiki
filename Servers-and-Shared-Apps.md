@@ -19,6 +19,14 @@ Every command that talks to a server uses, in order: `-s/--server <name>`, the `
 
 compost runs POSIX `sh` scripts on the server through a single `ssh` call each, and streams files as tar. It shares one SSH connection per run and keeps it open 60 s for the next command (`ControlMaster`, sockets in `~/.compost/ssh/`). It uses your SSH config, agent and host key checking as they are.
 
+With a key (`--identity-file` of `server define`), compost signs in with that key only (`IdentitiesOnly=yes`), not with the other keys in your agent. To use another key for one command, add `--ssh-key-file <path>` to any command, or set `COMPOST_SSH_KEY_FILE`:
+
+```sh
+compost --ssh-key-file ~/.ssh/id_rsa_admin server state
+```
+
+The file must exist, and the option only works with SSH servers. A connection that is still open from a command in the last 60 s is reused as is, so the key only matters when compost opens a new connection.
+
 Add `-v` to any command to print every script it runs on the server.
 
 ## Server state
@@ -71,7 +79,7 @@ Shared apps removed from the config are reported as `orphaned` and keep running;
 
 ## Shared app types
 
-A server has at most one ingress, and any number of databases, OIDC providers and monitoring apps. Every shared app has a `name` (lowercase letters, digits and `-`, up to 31 characters, starting with a letter), a `type`, a `version` and optionally an `image`. Type-specific settings go in `configuration`.
+A server has at most one ingress, and any number of databases (Postgres, MariaDB, MySQL), key-value stores (Valkey, Redis), storage (Garage, external S3), OIDC providers, monitoring apps and communication apps (channels for notifications: webhook, Slack, Mattermost, Discord, Matrix, email; see [Notifications](Notifications)). Every shared app has a `name` (lowercase letters, digits and `-`, up to 31 characters, starting with a letter), a `type`, a `version` and optionally an `image`. Type-specific settings go in `configuration`.
 
 ### caddy (`ingress`)
 
@@ -227,6 +235,103 @@ shared:
 
 Postgres is not published on a host port. Only containers on its network `compost-db-<name>` reach it, at host name `<name>`, port 5432.
 
+### mariadb and mysql (`database`)
+
+A MariaDB or MySQL server. They work alike: each app link gets its own database (`utf8mb4`) and a user with all rights on it, and nothing else.
+
+```yaml
+shared:
+  database:
+    - name: mariadb11
+      type: mariadb             # or mysql
+      version: 11               # mysql: 8
+      configuration:
+        root_password: …        # in .compost-server.secrets.yaml
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `version` | `11` (mariadb), `8` (mysql) | Major version, matched against apps' `version` requirements |
+| `image` | `mariadb:<version>`, `mysql:<version>` | An official image or a compatible one |
+| `configuration.root_password` | generated | Password of `root`. Secret, without quotes or `\`. Can't change after the first deploy |
+
+Like Postgres, it is reached only on `compost-db-<name>`, at host name `<name>`, port 3306. User names are at most 32 characters (MySQL's limit, kept for MariaDB too, so databases can move between them): a longer default name is cut and ends in a short hash, e.g. `shop_production_custo_5f6407f3`; `app state` shows it.
+
+Backups use `mariadb-dump` / `mysqldump` with `--single-transaction`, so InnoDB tables are copied consistently without stopping the app. App dumps leave out `DEFINER` clauses, so they load into a copy with another user. A server backup holds every database, user and grant, and restores onto the same major version.
+
+### valkey and redis (`keyvalue`)
+
+A key-value store that apps link to (see [Key-value links](Applications#key-value-links)). Valkey is the open-source (BSD) fork of Redis; Redis 8 is licensed AGPLv3 or RSAL/SSPL.
+
+```yaml
+shared:
+  keyvalue:
+    - name: valkey
+      type: valkey             # or redis
+      version: 9               # redis: 8
+      configuration:
+        max_memory: 512mb
+        eviction: allkeys-lru  # for a cache
+        password: …            # in .compost-server.secrets.yaml
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `version` | `9` (valkey), `8` (redis) | Major version. Valkey needs 9.1 or newer (the `9` image is): it locks each app's user to its own database |
+| `image` | `valkey/valkey:<version>`, `redis:<version>` | |
+| `configuration.password` | generated | Password of the `default` user, for compost and you. Secret; a new value replaces the old one with the next deploy |
+| `configuration.max_memory` | none | e.g. `512mb`: above it the server evicts keys by `eviction` |
+| `configuration.eviction` | `noeviction` | `allkeys-lru`, `allkeys-lfu`, `allkeys-random`, `volatile-lru`, `volatile-lfu`, `volatile-random` or `volatile-ttl` |
+
+It is reached only on `compost-kv-<name>`, at host name `<name>`, port 6379, and keeps its data with AOF (every write is logged) in `data/`. Each link's user is in the server's ACL file, which compost writes from the link records (passwords only as hashes) and loads with `ACL LOAD`, so linking an app never restarts it; a change of `password`, `max_memory` or `eviction` does.
+
+A server backup takes a fresh snapshot (`dump.rdb`) of all databases; `server restore` loads it and then turns AOF on again.
+
+### garage and s3 (`storage`)
+
+S3-compatible object storage that apps link to (see [Storage links](Applications#storage-links)).
+
+**garage**: compost runs [Garage](https://garagehq.deuxfleurs.fr), a small S3 server (AGPL), as a single node. Each link gets its own bucket and key.
+
+```yaml
+shared:
+  storage:
+    - name: storage
+      type: garage
+      version: 2
+      configuration:
+        url: https://files.example.com   # optional: the S3 API on this domain, through the ingress
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `version` | `2` | Major version; compost pins the image (`dxflrs/garage:v2.3.0`) |
+| `image` | – | Another image |
+| `configuration.url` | – | Public URL of the S3 API, served by the ingress; apps get it as `s3_public_endpoint` |
+| `configuration.region` | `garage` | Region name clients sign requests with |
+| `configuration.capacity` | `100G` | The node's weight in Garage's layout; not a quota |
+
+It runs as the server user, keeps its metadata and objects in `meta/` and `data/`, and is reached on `compost-storage-<name>` at `http://<name>:3900`. The first link applies a one-node layout. Garage covers what apps usually need (buckets, multipart uploads, presigned URLs) but not everything AWS has: no versioning, object lock or bucket policies. A server backup stops Garage briefly and copies its folders.
+
+A Garage on one server can also be the [S3 backup target](Backup-and-Restore#s3-targets) of another: create a bucket and key for it with `docker exec compost-storage-<name> /garage …` and use its `url` as `endpoint`.
+
+**s3**: an S3 service compost doesn't run. It needs only `external`; links pin it with `instance` and give their bucket and key.
+
+```yaml
+shared:
+  storage:
+    - name: aws
+      type: s3
+      external:
+        endpoint: https://s3.eu-central-1.amazonaws.com
+        region: eu-central-1
+        network: minio_default       # optional: a Docker network to reach it on
+```
+
+`server state` shows it as `not checked`: only the links have credentials.
+
+MinIO is not a built-in type: its community edition is distributed as source only since October 2025 and its repository was archived in April 2026. An existing MinIO works as `s3`. RustFS and SeaweedFS may become types later.
+
 ### keycloak (`oidc`)
 
 An OpenID Connect provider for app logins. It needs a `postgres` database with version 18 or newer and the ingress, both on the same server: compost creates its database `compost_oidc_<name>_db` and routes the domain of `url` to it.
@@ -321,7 +426,7 @@ Caddy, Postgres and Keycloak can be monitored. External shared apps and monitori
 
 ## External databases
 
-A database compost doesn't run (an existing Postgres container, or a hosted one such as AWS RDS) can be added with `external`. Apps then link to it like to any database, and `app backup` dumps it.
+A database compost doesn't run (an existing Postgres, MariaDB or MySQL container, or a hosted one such as AWS RDS) can be added with `external`. Apps then link to it like to any database, and `app backup` dumps it.
 
 ```yaml
 shared:
@@ -346,18 +451,18 @@ shared:
 | Key | Default | Meaning |
 |---|---|---|
 | `external.host` | required | Host name or address, as the app's containers see it |
-| `external.port` | `5432` | |
+| `external.port` | `5432`, `3306` | |
 | `external.network` | – | Existing Docker network the database is on; linked services join it. Without it, containers reach the host like any other address |
-| `external.sslmode` | – | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`; added to `db_url` and used by compost's own clients |
+| `external.sslmode` | – | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`; used by compost's own clients, and added to `db_url` for Postgres (MySQL drivers each name it differently: set it in the app) |
 | `external.allow_purge` | `false` | Let `--purge database` drop databases there (needs root credentials) |
-| `configuration.root_user` | `postgres` | Superuser, if compost may create databases there |
+| `configuration.root_user` | `postgres`, `root` | Superuser, if compost may create databases there |
 | `configuration.root_password` | – | Its password; secret. A new value replaces the stored one; a deploy without it keeps the stored credentials |
 
 What compost does with it:
 - **Runs nothing.** `server deploy` only checks that `network` exists and stores how to reach it. `server state` checks that it answers (`external, accepting connections`); if it doesn't, the state is `DEGRADED`.
 - **Links pin it.** A link uses an external database only with `instance: <name>`, so adding one never changes which database other apps get.
 - **Without root credentials**, links name an existing database, user and password (`db_name`, `db_user`, `db_password`), and compost creates nothing. **With them**, compost creates databases and users as on its own Postgres.
-- **Backups** run `pg_dump` and `psql` in a temporary `postgres:<version>-alpine` container on the server. The credentials go into an env file readable only by the server user, deleted after the run, never onto a command line. `server backup` leaves external databases out: `app backup` saves the apps' databases.
+- **Backups** run `pg_dump` and `psql` (or the MariaDB/MySQL tools) in a temporary container of the type's image on the server. The credentials go into a file readable only by the server user, deleted after the run, never onto a command line. `server backup` leaves external databases out: `app backup` saves the apps' databases.
 - **Never destroys data by accident.** `--purge database` keeps databases there, with a warning, unless root credentials are set and `allow_purge: true`.
 - Removed from `compost-server.yaml` while no app links to it, it is forgotten by the next `server deploy`.
 
@@ -381,6 +486,31 @@ ingress
 ```
 
 Links of shared apps (Keycloak's database and domain) show as `shared <kind>/<name>/<entry>`. A link whose instance no longer exists shows as a leftover record.
+
+## Disk space
+
+Pulls and builds leave old images and build cache behind. `server prune` shows how the server's disk is used, then removes what no container needs:
+
+```sh
+compost server prune --dry-run     # disk usage and what would be removed
+compost server prune [--yes]
+```
+
+```
+Disk /: 41.2 GB free of 80.0 GB (49% used)
+Docker:
+  Images            16.0GB  reclaimable 12.5GB (78%)
+  Build Cache       10.2GB  reclaimable 5.4GB
+compost: backups folder 3.2 GB, releases 410.0 MB (sources; their images are in Docker's)
+
+Unused images to remove:
+  myorg/web:1.4                         210MB
+  compost-caddysecurebuild-caddy-main:9f2c…  95MB
+Also removed: dangling images (<none>) and the build cache.
+Kept: 12 release images for `app rollback` (`deployment.releases` sets how many).
+```
+
+It removes every tagged image that no container uses, running or stopped, including images of other software on the server; the dangling images; and all of the build cache, so the next `build: true` deploy builds from scratch. The images kept for [rollback](Applications#releases-and-rollback) (`compost-release/…`) stay: an image that is also a release image only loses its other name. Volumes and containers are never touched, and neither are backups: [`backup prune`](Backup-and-Restore#deleting-old-archives) deletes old archives. It asks before removing anything unless `--yes`, and holds the server's lock, so it never removes an image that a running deploy has pulled but not started yet.
 
 ## Locks
 

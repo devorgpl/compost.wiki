@@ -105,6 +105,91 @@ app_services:
       APP_MODE: staging
 ```
 
+## WordPress on MariaDB
+
+```yaml
+# compost-server.yaml
+shared:
+  ingress:
+    - {name: caddy-main, type: caddy}
+  database:
+    - {name: mariadb11, type: mariadb, version: 11}
+```
+
+```yaml
+# docker-compose.yaml
+services:
+  wordpress:
+    image: wordpress:6
+    volumes: [wp-content:/var/www/html/wp-content]
+volumes: {wp-content: {}}
+```
+
+```yaml
+# compost.yaml
+name: blog
+app_services:
+  - {name: web, service: wordpress}
+services:
+  database:
+    - name: db
+      type: mariadb
+      targets: [web]
+      environment:
+        WORDPRESS_DB_HOST: db_host
+        WORDPRESS_DB_NAME: db_name
+        WORDPRESS_DB_USER: db_user
+        WORDPRESS_DB_PASSWORD: db_password
+  ingress:
+    - name: site
+      routes:
+        - {name: main, target: web, port: 80}
+backup:
+  volumes: [wp-content]     # uploads, themes and plugins; the database is dumped through the link
+```
+
+```yaml
+# .compost-prod.yaml
+prefix: prod
+services:
+  ingress:
+    - name: site
+      domains: [blog.example.com]
+```
+
+`app backup blog-prod` then holds the database dump and `wp-content`; `app restore … --prefix staging -f staging-domains.yaml` makes a copy with its own database.
+
+## Uploads in S3 storage
+
+```yaml
+# compost-server.yaml
+shared:
+  ingress:
+    - {name: caddy-main, type: caddy}
+  storage:
+    - {name: storage, type: garage, configuration: {url: https://files.example.com}}
+```
+
+```yaml
+# compost.yaml
+name: photos
+app_services:
+  - {name: backend, service: backend}
+services:
+  storage:
+    - name: uploads
+      targets: [backend]
+      environment:
+        S3_ENDPOINT: s3_endpoint                 # for the backend, inside the server
+        S3_PUBLIC_ENDPOINT: s3_public_endpoint   # for presigned URLs the browser opens
+        S3_REGION: s3_region
+        S3_BUCKET: s3_bucket
+        AWS_ACCESS_KEY_ID: s3_access_key_id
+        AWS_SECRET_ACCESS_KEY: s3_secret_access_key
+```
+
+Each instance gets its own bucket (`photos-prod-uploads`, `photos-staging-uploads`) and key. `app backup` includes the bucket's objects. Set the S3 client to path-style addressing.
+
 ## Staging and production from one repository
 
 Each overlay is an instance. They share `compost.yaml` and the server's shared apps, with separate domains, databases and containers.
@@ -368,13 +453,20 @@ compost app remove myapp-review --purge database --volumes --yes
 
 ## Nightly backups
 
-```sh
-# crontab on your machine
-30 2 * * *  compost -s prod app backup --all --target server
-45 2 * * *  compost -s prod server backup --target server
+```yaml
+# compost-server.yaml
+backup:
+  target: server
+  profiles:
+    daily:  {include: [links], keep: 7, schedule: "30 2 * * 1-6"}   # databases only
+    weekly: {keep: 4, schedule: "30 2 * * sun"}                     # links, sources and volumes
 ```
 
-`compost -s prod backup list` shows what's there.
+```sh
+compost -s prod server deploy --apply
+```
+
+The server then runs each one by itself: the shared apps and every instance into their own archives, the oldest beyond `keep` deleted. `compost -s prod server state` shows the last runs, `compost -s prod backup list` the archives, and `compost -s prod backup run daily` runs one now. See [Scheduled backups](Backup-and-Restore#scheduled-backups).
 
 ## An app with its own database
 

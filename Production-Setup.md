@@ -23,7 +23,7 @@ compost connect prod
 compost server state                             # prod (…): UNINITIALIZED
 ```
 
-`server define` takes `--user`, `--port`, `--identity-file` and `--server-home` (see [Servers and shared apps](Servers-and-Shared-Apps#defining-servers)). It only writes your local config, nothing on the server.
+`server define` takes `--user`, `--port`, `--identity-file` and `--server-home` (see [Servers and shared apps](Servers-and-Shared-Apps#defining-servers)). It only writes your local config, nothing on the server. For one command with a different key, add `--ssh-key-file <path>`.
 
 Every command that talks to a server picks it in this order: `-s <name>` → the `COMPOST_SERVER` variable → the context set by `connect`.
 
@@ -103,14 +103,11 @@ Set where backups go in `compost-server.yaml` and deploy it:
 ```yaml
 backup:
   target: server       # archives stay on the server, in ~/.compost-server/backups
+  profiles:
+    daily: {keep: 7, schedule: "0 3 * * *"}   # the shared apps and every app at 03:00; the 7 newest archives of each are kept
 ```
 
-Then, e.g. from cron on your machine:
-
-```sh
-compost app backup --all
-compost server backup
-```
+The next `server deploy` sets the schedule up on the server (it needs `cron` there); `compost server state` shows the last runs, and `compost backup run daily` runs it now.
 
 See [Backup and restore](Backup-and-Restore), also for moving to a new server.
 

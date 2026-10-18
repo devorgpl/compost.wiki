@@ -121,7 +121,7 @@ services:
 
 ## Database links
 
-A database link creates a database and a user in a matching Postgres and passes the connection values to services:
+A database link creates a database and a user in a matching database server (`postgres`, `mariadb` or `mysql`) and passes the connection values to services:
 
 ```yaml
 services:
@@ -143,9 +143,9 @@ services:
 | `db_name` | `myapp_staging_main_db` |
 | `db_user` | `myapp_staging_main_db` |
 | `db_password` | generated on the first deploy, then kept |
-| `db_url` | `postgres://user:password@postgres18:5432/dbname` |
+| `db_url` | `postgres://user:password@postgres18:5432/dbname`; `mysql://…:3306/…` for MariaDB and MySQL |
 
-In the overlay you can set `db_name`, `db_user` and `db_password`. The defaults come from `<app>_<prefix>_<entry>`, so renaming the entry gives a new, empty database unless you set them.
+In the overlay you can set `db_name`, `db_user` and `db_password`. The defaults come from `<app>_<prefix>_<entry>`, so renaming the entry gives a new, empty database unless you set them. MariaDB and MySQL user names are at most 32 characters: a longer default is cut and ends in a short hash.
 
 **Existing databases.** To link to a database compost doesn't run, register it as an [external database](Servers-and-Shared-Apps#external-databases) and pin it with `instance`. Unless compost has root credentials for it, give the existing `db_name`, `db_user` and `db_password`. compost then only passes them to the services:
 
@@ -157,6 +157,75 @@ In the overlay you can set `db_name`, `db_user` and `db_password`. The defaults 
       db_user: shop
       db_password: …           # in the overlay
 ```
+
+## Key-value links
+
+A key-value link gives services a Valkey or Redis server of their own to use, e.g. as a cache, for sessions or for job queues:
+
+```yaml
+services:
+  keyvalue:
+    - name: cache
+      type: valkey             # or redis
+      version: "*"             # requirement on the major version
+      instance: valkey         # optional: this shared app, when several match
+      targets: [backend, worker]
+      environment:
+        REDIS_URL: kv_url
+```
+
+| Link value | Example |
+|---|---|
+| `kv_host` | `valkey` |
+| `kv_port` | `6379` |
+| `kv_user` | `myapp-staging-cache` |
+| `kv_password` | generated on the first deploy, then kept |
+| `kv_db` | `3` on Valkey; `0` on Redis |
+| `kv_prefix` | `myapp-staging-cache:` on Redis; empty on Valkey |
+| `kv_url` | `redis://myapp-staging-cache:…@valkey:6379/3` |
+
+**Valkey** gives every link its own logical database and a user locked to it: the app can't read, change or flush another app's keys, and needs no changes. **Redis** has no such lock, so every link gets a user limited to the key prefix `kv_prefix`, and **the app must put that prefix in front of its keys**: most libraries have a setting for it (e.g. `prefix` in ioredis, Laravel's `REDIS_PREFIX`, `key_prefix` in Django's cache). Commands that see every key (`KEYS`, `FLUSHDB`, `FLUSHALL`) are refused there. Use Valkey when an app can't set a prefix.
+
+`--purge keyvalue` on `app remove` (or for a dropped link) deletes the link's keys; otherwise they stay. App backups don't save them: a cache comes back by itself, and a server backup holds everything.
+
+## Storage links
+
+A storage link gives services an S3 bucket and a key for it:
+
+```yaml
+services:
+  storage:
+    - name: files
+      targets: [backend]
+      environment:
+        S3_ENDPOINT: s3_endpoint
+        S3_REGION: s3_region
+        S3_BUCKET: s3_bucket
+        AWS_ACCESS_KEY_ID: s3_access_key_id
+        AWS_SECRET_ACCESS_KEY: s3_secret_access_key
+```
+
+| Link value | Example |
+|---|---|
+| `s3_endpoint` | `http://storage:3900`: on the storage network, for the services |
+| `s3_public_endpoint` | `https://files.example.com`: the storage app's `url`, for browsers and presigned URLs; else as `s3_endpoint` |
+| `s3_region` | `garage` |
+| `s3_bucket` | `myapp-staging-files` |
+| `s3_access_key_id`, `s3_secret_access_key` | made on the first deploy, then kept |
+
+With [Garage](Servers-and-Shared-Apps#garage-and-s3-storage), every link gets its own bucket, `<app>-<prefix>-<entry>` (3 to 63 characters), and a key that can use only that bucket (it can't create others). Use path-style addressing in the app's S3 client (e.g. `forcePathStyle: true`, `use_path_style_endpoint`, `AWS_S3_ADDRESSING_STYLE=path`).
+
+**External S3** (AWS, Backblaze B2, an existing MinIO): pin the storage app with `instance` and give the existing bucket and key, usually in the overlay. compost only passes them on:
+
+```yaml
+    - name: archive
+      instance: aws
+      bucket: shop-archive
+      access_key_id: AKIA…          # in the overlay
+      secret_access_key: …
+```
+
+`app backup` saves the bucket's objects (`links/storage/<entry>.tar`, fetched with rclone); `app restore` puts them back, and replaces a bucket that holds objects only with `--replace` (it then matches the backup). On `app remove`, a Garage link's key is deleted and its bucket kept; `--purge storage` deletes the bucket and its objects too. compost never deletes anything on external storage.
 
 ## OIDC links
 
@@ -243,6 +312,7 @@ compost collects the output with Docker's `fluentd` log driver, set in its overr
 
 ```sh
 compost app deploy [--apply | --no-apply] [--pull] [--recreate] [-f files] [--prefix <prefix>] [--purge <kind>] [--dry-run [--diff]]
+                   [--backup <profile> | --no-backup]
 ```
 
 `-f` defaults to `compost.yaml`. Add overlays with `-f compost.yaml,.compost-staging.yaml`. If the instance has an overlay stored on the server ([Secrets](Secrets)), it is merged right after the first file. `--prefix` overrides the prefix from the files (default `main`).
@@ -250,7 +320,7 @@ compost app deploy [--apply | --no-apply] [--pull] [--recreate] [-f files] [--pr
 A deploy:
 
 1. validates the config and checks the compose file's service names (exit 2 on errors);
-2. checks the server and picks a shared app for each link (exit 3 if none matches, or a domain is taken);
+2. checks the server and picks a shared app for each link (exit 3 if none matches, or a domain is taken); with `--apply` and `deployment.backup` (or `--backup <profile>`), backs up the deployed instance with that [profile](Backup-and-Restore#before-a-deploy), and stops if the backup fails;
 3. uploads the sources: the whole folder with `build: true` or `attach_sources: true`, otherwise only the compose file. Left out: `.git/`, files given with `-f`, `.compost-*.yaml`, `.compost.*.yaml` and patterns in `.compostignore` (gitignore syntax);
 4. writes the override file and link records. **Without `--apply` it stops here.**
 5. with `--apply`: creates databases, users and realms; runs `docker compose build` (with `build: true`) or `pull`; then `up -d --remove-orphans`; waits up to 60 s until every service runs (or is healthy) or has exited with code 0; removes dropped links; updates Caddy's routes; records a [release](#releases-and-rollback).
@@ -282,6 +352,8 @@ Dry run: nothing is changed on the server.
   records release 5
 ```
 
+With `deployment.backup`, a line after the instance's says which profile backs it up first.
+
 - **sources**: files added, changed or removed, compared by checksum with the uploaded ones.
 - **files**: what compost writes besides the sources: the override, the stored config, link records and, with `--apply`, Caddy's site files. Files with secrets (link records of databases and OIDC, the override, a `--secret` file) are only named.
 - **services**: what `docker compose up` would do, judged from each service's definition in the compose files and the override: `recreated` (naming what changed; for variables only their names), `created`, `removed`, `built again` (`build: true` and changed sources), `pulled` (every deploy without `build: true` pulls; a newer image recreates it) or `unchanged`. Compose makes the final decision on the server, so treat this as a close estimate.
@@ -307,7 +379,7 @@ compost app rollback myapp-staging [--to <n>] [--dry-run] [--yes]
 - **Links follow the release.** A link that the release doesn't have is removed like any [dropped link](#deploying) (its data is kept); a link it has but the current deploy doesn't is created again. Passwords and the stored overlay ([Secrets](Secrets)) are the current ones.
 - **Missing images.** If a pinned image was removed by hand, the rollback warns and pulls or builds as a deploy would.
 
-`deployment.releases` (default `5`) is how many releases an instance keeps; older ones and their image tags are deleted after each deploy, and `0` keeps none. Each release holds a copy of the sources, so lower it for big folders uploaded with `build: true`. Releases are not part of [backups](Backup-and-Restore), and `app remove` deletes them with their image tags.
+`deployment.releases` (default `5`) is how many releases an instance keeps; older ones and their image tags are deleted after each deploy, and `0` keeps none. Each release holds a copy of the sources, so lower it for big folders uploaded with `build: true`. Releases are not part of [backups](Backup-and-Restore), and `app remove` deletes them with their image tags. [`server prune`](Servers-and-Shared-Apps#disk-space) keeps release images when it removes unused ones.
 
 ## Inspecting
 

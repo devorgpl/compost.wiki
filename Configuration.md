@@ -41,6 +41,7 @@ deployment:
   build: false                         # true: `docker compose build` on the server; false: `pull`
   attach_sources: false                # upload the whole folder; forced true by build: true
   releases: 5                          # releases kept on the server for `app rollback`; 0 keeps none
+  backup: predeploy                    # backup profile run before `app deploy --apply` changes a deployed instance
 services:
   ingress: [ … ]                       # see Applications
   database: [ … ]
@@ -58,6 +59,10 @@ backup:
   after_backup: [ … ]
   before_restore: [ … ]
   after_restore: [ … ]
+  target: nas                          # where this app's backups go
+  profiles:                            # changes to the server's profiles, `false` to opt out, or the app's own
+    daily: false
+    anonymized: {include: [volumes], volumes: [anon-dumps], before_backup: [ … ]}
 ```
 
 ### `backup`
@@ -68,6 +73,8 @@ backup:
 | `stop` | none | Compose services stopped while the volumes are copied, or `true` for all; `--stop` stops all |
 | `before_backup`, `after_backup` | `[]` | Steps run before anything is saved and after it is saved |
 | `before_restore`, `after_restore` | `[]` | Steps run before data is loaded into a deployed instance and after it is loaded |
+| `target` | the server's `backup.target` | Target of this app's backups: `local`, `server` or a name from the server's `backup.targets`. A profile's target wins over it |
+| `profiles` | `{}` | Per profile: settings that override the server's profile (`include`, `links`, `format`, `target`, `keep`, `schedule` or `schedule: off`, and `volumes`, `stop`, `before_backup`, `after_backup` in place of the keys above), or `false` to opt out. A profile the server doesn't have is the app's own. See [Profiles](Backup-and-Restore#profiles) |
 
 Each step is `{exec: <service>, command: …}`, run in the service's running container, or `{run: <service>, command: …}`, a one-off container (`command` optional) that must exit with 0. A string `command` runs with `sh -c`; a list is the command and its arguments. See [Backup and restore](Backup-and-Restore#steps-around-a-backup-or-restore).
 
@@ -94,13 +101,34 @@ Each step is `{exec: <service>, command: …}`, run in the service's running con
 | Key | Default | Meaning |
 |---|---|---|
 | `name` | required | Entry name |
-| `type` | required | `postgres` |
+| `type` | required | `postgres`, `mariadb` or `mysql` |
 | `version` | `"*"` | Requirement on the major version, e.g. `">=16"` |
 | `instance` | – | Pin a shared app by name; required for an external database |
 | `targets` | `[]` | `app_services` that get the variables and the network |
 | `environment` | `{}` | Variable → `db_host`, `db_port`, `db_name`, `db_user`, `db_password`, `db_url` |
 | `db_name`, `db_user` | `<app>_<prefix>_<entry>` | Overlay. `^[a-z_][a-z0-9_]{0,62}$` |
 | `db_password` | generated | Overlay, secret. Required for an external database without root credentials |
+
+### `services.keyvalue[]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | required | Entry name |
+| `type` | required | `valkey` or `redis` |
+| `version` | `"*"` | Requirement on the major version |
+| `instance` | – | Pin a shared app by name |
+| `targets` | required | `app_services` that get the variables and the network |
+| `environment` | `{}` | Variable → `kv_host`, `kv_port`, `kv_user`, `kv_password`, `kv_db`, `kv_prefix`, `kv_url` |
+
+### `services.storage[]`
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | required | Entry name; Garage's bucket is `<app>-<prefix>-<name>` |
+| `instance` | – | Pin a storage app by name; required for an external one |
+| `targets` | required | `app_services` that get the variables and the network |
+| `environment` | `{}` | Variable → `s3_endpoint`, `s3_public_endpoint`, `s3_region`, `s3_bucket`, `s3_access_key_id`, `s3_secret_access_key` |
+| `bucket`, `access_key_id`, `secret_access_key` | – | External storage only: the existing bucket and key. Overlay; the keys are secrets |
 
 ### `services.oidc[]`
 
@@ -164,16 +192,39 @@ shared:
   database:
     - {name: postgres18, type: postgres, version: 18, image: postgres:18-alpine}
     - {name: shop-db, type: postgres, version: 16, external: {host: db, network: shop_default}}
+    - {name: mariadb11, type: mariadb, version: 11}
+  keyvalue:
+    - {name: valkey, type: valkey, version: 9}
+  storage:
+    - {name: storage, type: garage, configuration: {url: https://files.example.com}}
   oidc:
     - {name: keycloak, type: keycloak, version: 26, configuration: {url: https://auth.example.com}}
   monitoring:
     - {name: monitoring, type: openobserve, version: 1, configuration: {url: https://logs.example.com}}
+  communication:
+    - {name: ops-chat, type: matrix, configuration: {homeserver: https://matrix.example.org, room: "!abc:example.org"}}
 backup:
-  target: local                        # local | server | s3 (not implemented)
+  target: local                        # local | server | a name from targets
   server_path: backups                 # folder of the server target
+  targets:
+    nas: {type: server, path: /mnt/nas/compost}   # another folder on the server
+    offsite: {type: s3, bucket: acme-backups, path: prod, endpoint: https://s3.example.com}   # credentials in the secrets file
+  profiles:
+    daily: {include: [links], keep: 7, target: nas, schedule: "0 3 * * *"}
+    predeploy: {keep: 3, server: false}
 ```
 
-Each type's keys: [Servers and shared apps](Servers-and-Shared-Apps#shared-app-types), and [External databases](Servers-and-Shared-Apps#external-databases) for `external`. At most one ingress per server: `caddy`, or `caddysecurebuild` for Caddy with CrowdSec bans, AppSec and rate limits (its `configuration.security`: [caddysecurebuild](Servers-and-Shared-Apps#caddysecurebuild-ingress)).
+```yaml
+notifications:
+  send_to: [ops-chat, {to: ops-mail, events: [backup, disk]}]   # communication apps; events: backup, health, disk
+  disk_free_below: 10                                           # percent
+```
+
+See [Notifications](Notifications#what-is-sent).
+
+`targets` keys: [S3 targets](Backup-and-Restore#s3-targets). `profiles` keys: `include`, `links`, `format`, `target`, `keep`, `schedule` (a cron expression: [Scheduled backups](Backup-and-Restore#scheduled-backups)) and `server` (whether `backup run` and the schedule also back up the shared apps, default `true`). See [Profiles](Backup-and-Restore#profiles).
+
+Each type's keys: [Servers and shared apps](Servers-and-Shared-Apps#shared-app-types) (communication types: [Notifications](Notifications#channels)), and [External databases](Servers-and-Shared-Apps#external-databases) for `external`. At most one ingress per server: `caddy`, or `caddysecurebuild` for Caddy with CrowdSec bans, AppSec and rate limits (its `configuration.security`: [caddysecurebuild](Servers-and-Shared-Apps#caddysecurebuild-ingress)).
 
 Keys every shared app has:
 
@@ -198,7 +249,7 @@ servers:
       address: 203.0.113.10
       port: 22                         # optional
       user: compostuser                # default
-      identity_file: ~/.ssh/id_ed25519 # optional; default: ssh config, agent, ~/.ssh/id_*
+      identity_file: ~/.ssh/id_ed25519 # optional; default: ssh config, agent, ~/.ssh/id_*; --ssh-key-file wins
     server_home: ~/.compost-server     # default
     deploy:
       apply: false                     # optional, see below
@@ -227,3 +278,5 @@ compost config show
 |---|---|
 | `COMPOST_HOME` | compost's local folder, default `~/.compost` |
 | `COMPOST_SERVER` | Target server, when `-s` isn't given (wins over the context) |
+| `COMPOST_SSH_KEY_FILE` | SSH private key, when `--ssh-key-file` isn't given (wins over the server's `identity_file`) |
+| `COMPOST_SERVER_BINARY` | compost binary that deploys install on the server for [scheduled backups](Backup-and-Restore#scheduled-backups), instead of this one or a download |

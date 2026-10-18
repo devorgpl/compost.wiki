@@ -7,6 +7,8 @@ compost app backup myapp-prod --link main-db --format raw   # just the SQL dump
 compost app restore myapp-prod-….compost.tar.gz --prefix review -f review.yaml   # a copy of the app
 compost server backup                               # shared apps: data, config, secrets
 compost server restore prod-….compost.tar.gz          # onto a new server, then `app restore`
+compost backup run daily                            # a profile: shared apps and every instance, old archives deleted
+                                                    # (or by itself, on the server: `schedule` in the profile)
 compost backup list                                 # archives on the server
 ```
 
@@ -14,20 +16,177 @@ Backups take the server's lock, so they never run during a deploy.
 
 ## Targets
 
-Where archives go: `--target` for backups, `--source` for restores. The default is `backup.target` in `compost-server.yaml`, else `local`.
+Where archives go: `--target` for backups, `--source` for restores and `backup list`. Without one, a backup goes to its [profile](#profiles)'s target, else the app's `backup.target` (in `compost.yaml`), else `backup.target` in `compost-server.yaml`, else `local`.
 
 | Target | Meaning |
 |---|---|
 | `local` | Streamed through the SSH connection to this machine and packed here. Nothing stays on the server. `-o` is a file or folder here. |
 | `server` | Packed on the server in its backup folder (`backup.server_path`, default `~/.compost-server/backups`). No data crosses the network. `-o` and restore archives are file names in that folder, or absolute paths. |
-| `s3` | Not implemented yet (exit 2). |
+| a name from `backup.targets` | A target you define. `type: server` is another folder on the server, e.g. a mounted disk; it works like `server`. `type: s3` is an S3 bucket; see below. |
 
 ```yaml
 # compost-server.yaml
 backup:
   target: server
   server_path: backups      # absolute, or relative to compost's folder on the server
+  targets:
+    nas: {type: server, path: /mnt/nas/compost}
+    offsite:
+      type: s3
+      bucket: acme-backups
+      path: prod                                # folder in the bucket (optional)
+      endpoint: https://s3.eu-central-1.amazonaws.com
+      region: eu-central-1
 ```
+
+### S3 targets
+
+An archive for an `s3` target is packed on the server as for `server`, copied to the bucket, then deleted from the server. Restores (`--source offsite`) copy it back into the server's `tmp/` first. `backup list --source offsite` lists the bucket's folder, and `keep` and `backup prune` delete there. The copying is done by [rclone](https://rclone.org) in a container on the server (`rclone/rclone`), so the server needs to reach the bucket; nothing is installed.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `bucket` | required | Bucket name |
+| `path` | – | Folder (key prefix) in the bucket |
+| `endpoint` | AWS | URL of an S3-compatible service, e.g. Backblaze B2, Cloudflare R2, Hetzner, MinIO, Garage |
+| `region` | – | Region, where the service needs one |
+| `provider` | `Other` | rclone's S3 provider, e.g. `AWS`, `Minio`, `Cloudflare`, for provider-specific behavior |
+| `access_key_id`, `secret_access_key` | required | Credentials; secrets, see below |
+| `image` | `rclone/rclone` of a fixed version | Another rclone image, e.g. from a mirror |
+
+The credentials go in the secrets file, and must be stored on the server, since backups and restores read them there:
+
+```yaml
+# .compost-server.secrets.yaml
+backup:
+  targets:
+    offsite: {access_key_id: AKIA…, secret_access_key: …}
+```
+
+```sh
+compost server deploy --apply --secret .compost-server.secrets.yaml
+```
+
+They are left out of the stored `compost-server.yaml` and reach rclone in a file readable only by the server user, never on a command line. The key needs to list, read, write and delete objects in that folder; compost doesn't create the bucket.
+
+`app backup --all` without a profile writes one archive, to `--target` or the server's `backup.target`; an app's own `backup.target` applies to backups of that app alone and to profiles.
+
+## Profiles
+
+A profile names a kind of backup: what it saves, where it goes and how many archives of it to keep. Define them in `compost-server.yaml`, where they apply to the shared apps and every app:
+
+```yaml
+# compost-server.yaml
+backup:
+  target: server
+  profiles:
+    daily:     {include: [links], keep: 7, schedule: "0 3 * * *"}   # databases only, every night
+    weekly:    {include: [links, sources, volumes], keep: 4, target: nas, schedule: "0 4 * * sun"}
+    predeploy: {keep: 3, server: false}                         # apps only; see below
+```
+
+```sh
+compost backup run daily                         # shared apps and every instance, one archive each
+compost app backup myapp-prod --profile weekly   # one instance
+compost app backup --all --profile weekly        # every instance, one archive each
+compost server backup --profile daily            # the shared apps
+compost app backup myapp-prod --profile weekly --target local   # flags override the profile
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `include` | `links,sources,volumes` | Parts of an app backup (as `--include`) |
+| `links` | all | Only these links (as `--link`) |
+| `format` | `compost` | As `--format` |
+| `target` | the app's, then the server's `backup.target` | Where the archives go |
+| `keep` | all | Archives kept per instance (and for the shared apps) at the target; older ones are deleted after each backup with the profile |
+| `schedule` | – | When the backup runs by itself, as a cron expression; see [Scheduled backups](#scheduled-backups) |
+| `server` | `true` | `compost-server.yaml` only: `false` leaves the shared apps out of `backup run` and refuses `server backup --profile` |
+
+An app changes a profile for itself, opts out of it or adds its own in `compost.yaml`. Its profiles also take the app's backup settings, `volumes`, `stop`, `before_backup` and `after_backup`, which replace the app's `backup` keys for that profile:
+
+```yaml
+# compost.yaml
+backup:
+  volumes: [uploads]
+  profiles:
+    weekly: {keep: 8, schedule: "0 2 * * sat"}   # the other keys come from the server's profile
+    daily: false                          # left out of `backup run daily`
+    anonymized:                           # this app's own profile
+      include: [volumes]
+      volumes: [anon-dumps]
+      format: raw
+      keep: 2
+      before_backup:
+        - run: anonymizer                 # dumps the database and anonymizes it into anon-dumps; `profiles: [backup]`
+                                          # in the compose file keeps `app deploy` from starting it
+```
+
+The keys of the app's profile win over the server's, and a key neither sets comes from the app's `backup` settings. Lists replace, they don't add up. The app's profiles take effect with its next `app deploy`, like its other backup settings.
+
+An archive of a profile is named `<instance>-<profile>-<time>`, or `<server>-<profile>-<time>` for the shared apps, and its manifest names the profile. Archives without a profile are never deleted by `keep`.
+
+`backup run` carries on when one instance fails, then exits with an error naming every failure.
+
+### Deleting old archives
+
+`keep` applies after each backup with the profile. To apply it to archives already there, or with another number:
+
+```sh
+compost backup prune                       # every profile with `keep`, at each profile's target
+compost backup prune --profile daily --keep 3 --target nas --yes
+```
+
+It lists what it deletes and asks unless `--yes`. With `--target local` it looks in the current folder.
+
+## Scheduled backups
+
+A profile with a `schedule` runs by itself, on the server, for the shared apps and for every instance it applies to, each on its own:
+
+```yaml
+# compost-server.yaml
+backup:
+  profiles:
+    daily: {include: [links], keep: 7, schedule: "0 3 * * *"}
+```
+
+```sh
+compost server deploy --apply      # installs compost on the server and a crontab line
+compost server state               # shows each scheduled backup's last run
+```
+
+`schedule` is a cron expression in the server's local time: minute, hour, day of month, month and day of week, each `*`, a number, a range (`1-5`), a list (`1,15`) or a step (`*/6`). Days of the week are `0`–`7` (Sunday is `0` and `7`) or `mon`…`sun`, months `1`–`12` or `jan`…`dec`. `@hourly`, `@daily`, `@weekly` and `@monthly` work too. When both day of month and day of week are set, either one matches, as in cron.
+
+An app gives a profile its own time with `schedule` in its `compost.yaml`, keeps the profile without a schedule with `schedule: off`, or leaves it with `false`; its own profiles can have a schedule as well:
+
+```yaml
+# compost.yaml
+backup:
+  profiles:
+    daily: {schedule: "30 3 * * *"}    # half an hour later than the others
+    weekly: {schedule: off}            # only `backup run weekly` or `--profile weekly`
+```
+
+**How it runs.** When any profile has a schedule, `server deploy`, `app deploy` and `server restore` put the same version of compost at `~/.compost-server/bin/compost` and add a line to the server user's crontab that runs `compost backup tick` every five minutes. The tick runs every backup whose time has come since its last run, one after another, as `app backup --profile` and `server backup --profile` would: the same archive names, targets and `keep`. It needs nothing from your machine; S3 credentials must be stored on the server (`server deploy --secret`). Its output goes to `~/.compost-server/logs/backup.log`.
+
+- **New schedules** wait for their first time; they don't run at once.
+- **Missed times**, e.g. while the server was off, are caught up once at the next tick, if they are less than a month old.
+- **Deploys first**: while another command holds the server's lock, the tick waits for it.
+- **Results** are kept in `state.yaml`, and a failure (and the next run that works) is [notified](Notifications) when `notifications` is set: `server state` lists every scheduled backup with its last run (`ok`, `failed` with the error, or `waiting` for its first run), `app state` those of the instance.
+- When no profile has a schedule any more and nothing is notified, the next deploy removes the crontab line; `app remove` does too, if it removed the last scheduled instance.
+
+**Requirements.** The server needs `cron` (the `crontab` command). compost copies itself to the server when it is a static Linux build for the server's CPU (the release builds are) or when the server is this machine; otherwise the server downloads the same release from GitHub and checks it against `SHA256SUMS`, which needs `curl` or `wget`. A development build that can't run on the server can't do either: set `COMPOST_SERVER_BINARY` to a static Linux build to install that one. The line names the server as you defined it (`compost server define`), which goes into the archive names; deploy from machines that use the same name.
+
+## Before a deploy
+
+`deployment.backup` names a profile that `app deploy --apply` runs before it changes an instance that is already deployed:
+
+```yaml
+# compost.yaml
+deployment:
+  backup: predeploy
+```
+
+The backup uses the deployed instance's data and links, with the profile as the config being deployed defines it. If it fails, the deploy stops before changing anything. `--backup <profile>` picks another profile for one deploy, `--no-backup` skips it, and `--dry-run` says which one would run. `app restore` and `app rollback` don't take this backup.
 
 ## Formats
 
@@ -47,7 +206,7 @@ compost app backup [<instance> | -f files | --app <name> --prefix <prefix> | --a
 
 | Part | Saved |
 |---|---|
-| `links` | Database dumps (`pg_dump`, plain SQL); ingress and monitoring records and site files, for reference. Collected logs and metrics are not part of an app backup |
+| `links` | Database dumps (plain SQL); the objects of storage buckets; ingress, monitoring and key-value records and site files, for reference. Collected logs and metrics and key-value data are not part of an app backup |
 | `sources` | The uploaded sources (only the compose file when the folder isn't uploaded) |
 | `volumes` | The named volumes listed under `backup.volumes` in `compost.yaml` |
 | `images` | `docker save` of the services' images |
