@@ -35,7 +35,14 @@ services:
 ```
 
 ```sh
-compost app deploy --apply -f compost.yaml,.compost-prod.yaml
+compost app deploy --apply --secret .compost-prod.yaml
+```
+
+To build the image on your machine instead of on the server, and upload only the compose file, use `build: local`. It is experimental; see its [known limitations](Applications#known-limitations-of-build-local):
+
+```yaml
+deployment:
+  build: local
 ```
 
 ## API with a database and a migration
@@ -251,7 +258,7 @@ services:
 ```sh
 cd deploy/wiki
 git -C ../upstream/wiki checkout v2.5.0
-compost app deploy --apply -f compost.yaml,.compost-prod.yaml
+compost app deploy --apply --secret .compost-prod.yaml
 ```
 
 ## An app on AWS RDS
@@ -332,6 +339,69 @@ curl -H 'Host: login.localhost' http://localhost:18080/realms/sampleapp/.well-kn
 `alice` can log in at http://login.localhost:18080/realms/sampleapp/account/. The Keycloak admin console is at the provider's own URL (http://auth.localhost:18080/admin/), as `admin` with the password from `~/.compost-server/shared/oidc/keycloak/secrets/keycloak.env`.
 
 To remove the login, delete both entries and deploy with `--purge oidc`; without it the realm, client and users stay in Keycloak.
+
+## Durable workflows with Temporal
+
+Add Temporal to `compost-server.yaml` (see [Servers and shared apps](Servers-and-Shared-Apps#temporal-workflow)). It keeps its data on the Postgres server, and its UI logs in through Keycloak; `compost server generate --with temporal` writes the same:
+
+```yaml
+# compost-server.yaml
+shared:
+  workflow:
+    - name: temporal
+      type: temporal
+      version: 1
+      configuration:
+        ui:
+          url: http://temporal.localhost:18080
+          oidc: {realm: temporal}
+```
+
+```sh
+compost server deploy --apply
+```
+
+The UI's users log in from realm `temporal`, which the deploy creates: add them in Keycloak's admin console (http://auth.localhost:18080/admin/, realm `temporal`, Users).
+
+An app with a worker gets its own namespace:
+
+```yaml
+# docker-compose.yaml
+services:
+  worker:
+    build: ./worker
+    restart: unless-stopped
+```
+
+```yaml
+# compost.yaml
+name: orders
+deployment:
+  compose_file: docker-compose.yaml
+  build: true
+services:
+  workflow:
+    - name: jobs
+      type: temporal
+      retention_days: 7
+      targets: [worker]
+      environment:
+        TEMPORAL_ADDRESS: wf_address
+        TEMPORAL_NAMESPACE: wf_namespace
+app_services:
+  - {name: worker, service: worker}
+```
+
+The worker connects with the two variables, e.g. in Python `await Client.connect(os.environ["TEMPORAL_ADDRESS"], namespace=os.environ["TEMPORAL_NAMESPACE"])`.
+
+```sh
+compost app deploy --apply -f compost.yaml,.compost-local.yaml   # prefix: local
+compost app state orders-local
+#     workflow   jobs             temporal: namespace orders-local, retention 7 days
+docker exec compost-workflow-temporal-admin temporal workflow list -n orders-local
+```
+
+The workflows show in the UI at http://temporal.localhost:18080/ under namespace `orders-local`. `compost app remove orders-local --purge workflow` deletes the namespace with the app.
 
 ## Logs and metrics in OpenObserve
 
@@ -497,7 +567,7 @@ backup:
 ```
 
 ```sh
-compost app deploy --apply -f compost.yaml,.compost-prod.yaml    # stores the steps
+compost app deploy --apply --secret .compost-prod.yaml    # stores the steps
 compost app backup myapp-prod
 compost app restore myapp-prod-….compost.tar.gz --include volumes --replace --yes
 ```
