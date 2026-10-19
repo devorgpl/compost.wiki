@@ -76,11 +76,12 @@ docker compose -p compost-oidc-keycloak down
 docker compose -p compost-monitoring-monitoring down
 ```
 
-Their files are in `~/.compost-server/shared/`.
+Their files are in `~/.compost-server/shared/`. `compost dev reset-all` removes the shared apps, the apps and that folder in one go ([Local development](Local-Development#starting-over-dev-reset-all)).
 
 ## Next
 
 - See the sample's logs and metrics: [Examples](Examples#logs-and-metrics-in-openobserve).
 - Add a Keycloak login to the sample: [Examples](Examples#log-in-with-keycloak).
+- Run your own apps on this machine with one command each, with the shared apps they need: [Local development](Local-Development).
 - Set up your own app: [Applications](Applications).
 - Deploy to a real server: [Production setup](Production-Setup).
