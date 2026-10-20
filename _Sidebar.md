@@ -15,6 +15,7 @@ Use
 - [Secrets](Secrets)
 - [Backup and restore](Backup-and-Restore)
 - [Notifications](Notifications)
+- [Admin commands](Admin-Commands)
 
 Reference
 - [Configuration](Configuration)

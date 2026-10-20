@@ -46,7 +46,7 @@ Your compose file is never changed. compost adds networks and variables in an ov
 | [Examples](Examples) | [Local development](Local-Development) | |
 | | [Backup and restore](Backup-and-Restore) | |
 | [Migrating to compost](Migration) | [Notifications](Notifications) | [AI agents](AI-Agents) |
-| [Facts and limits](Facts) | | |
+| [Facts and limits](Facts) | [Admin commands](Admin-Commands) | |
 
 ## Requirements
 
