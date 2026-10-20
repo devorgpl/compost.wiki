@@ -1,1 +1,1 @@
-Documentation for compost v1.11.2 · [releases](https://github.com/devorgpl/compost/releases) · Generated from `docs/wiki` in the repository: edit it there, changes made here are overwritten by the next release.
+Documentation for compost v1.12.0 · [releases](https://github.com/devorgpl/compost/releases) · Generated from `docs/wiki` in the repository: edit it there, changes made here are overwritten by the next release.
