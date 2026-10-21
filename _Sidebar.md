@@ -15,10 +15,12 @@ Use
 - [Secrets](Secrets)
 - [Backup and restore](Backup-and-Restore)
 - [Notifications](Notifications)
+- [Updates](Updates)
 - [Admin commands](Admin-Commands)
 
 Reference
 - [Configuration](Configuration)
 - [Files and folders](Files-and-Folders)
 - [CLI reference](CLI-Reference)
+- [Bundled images](Bundled-Images)
 - [AI agents](AI-Agents)

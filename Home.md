@@ -43,10 +43,11 @@ Your compose file is never changed. compost adds networks and variables in an ov
 | [Installation](Installation) | [Applications](Applications) | [Configuration](Configuration) |
 | [Quick start](Quick-Start) | [Servers and shared apps](Servers-and-Shared-Apps) | [Files and folders](Files-and-Folders) |
 | [Production setup](Production-Setup) | [Secrets](Secrets) | [CLI reference](CLI-Reference) |
-| [Examples](Examples) | [Local development](Local-Development) | |
+| [Examples](Examples) | [Local development](Local-Development) | [Bundled images](Bundled-Images) |
 | | [Backup and restore](Backup-and-Restore) | |
 | [Migrating to compost](Migration) | [Notifications](Notifications) | [AI agents](AI-Agents) |
 | [Facts and limits](Facts) | [Admin commands](Admin-Commands) | |
+| | [Updates](Updates) | |
 
 ## Requirements
 
